@@ -1,6 +1,7 @@
 name: Go
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   push:

@@ -40,6 +40,23 @@ kubectl krew install exporter
 kubectl exporter ...
 ```
 
+### Verify artifacts
+
+All release artifacts are built on GitHub Actions and come with
+[SLSA build provenance attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+that can be verified with the [GitHub CLI](https://cli.github.com/).
+
+```bash
+# release binaries / archives
+gh attestation verify kubexporter_<version>_linux_amd64.tar.gz --repo bakito/kubexporter
+
+# container image
+gh attestation verify oci://ghcr.io/bakito/kubexporter:<version> --repo bakito/kubexporter
+
+# headlamp plugin OCI artifact
+gh attestation verify oci://ghcr.io/bakito/kubexporter-headlamp-plugin:<version> --repo bakito/kubexporter
+```
+
 ## Usage
 
 <!-- cli-doc-start -->
