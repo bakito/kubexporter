@@ -1,6 +1,7 @@
 name: e2e tests
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   push:

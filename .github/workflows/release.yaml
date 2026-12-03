@@ -63,10 +63,10 @@ jobs:
       contents: read
       packages: write
       id-token: write
+      attestations: write
     uses: $/.github/workflows/build-images.yml
     with:
       tag_name: ${{ github.ref_name }}
-    secrets: inherit
 
   scan-virustotal:
     needs: release
@@ -75,4 +75,5 @@ jobs:
     uses: $/.github/workflows/virustotal.yaml
     with:
       release_tag: ${{ github.ref_name }}
-    secrets: inherit
+    secrets:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}

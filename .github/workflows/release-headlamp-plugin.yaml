@@ -13,6 +13,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write # required for attestations via GitHub OIDC
+      attestations: write # required for build provenance attestations
     steps:
       - name: Checkout kubexporter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,11 +32,17 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          package-manager-cache: false
 
       - name: Build Headlamp plugin
         run: |
           version="${GITHUB_REF_NAME#headlamp-plugin-v}"
           make build-headlamp-plugin HEADLAMP_PLUGIN_VERSION="$version"
+
+      - name: Generate plugin archive build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: plugins/headlamp/kubexporter-headlamp-plugin-*.tar.gz
 
       - name: Create GitHub release and upload plugin archive
         env:
@@ -81,14 +89,25 @@ jobs:
       - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
 
       - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
 
       - name: Push
+        id: oras_push
         run: |
           version="${GITHUB_REF_NAME#headlamp-plugin-v}"
           archive="plugins/headlamp/kubexporter-headlamp-plugin-${version}.tar.gz"
           image="ghcr.io/bakito/kubexporter-headlamp-plugin"
             tar xzf ${archive}
-          oras push "${image}:${version}" \
+          digest=$(oras push "${image}:${version}" \
             --annotation "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
-            kubexporter/
+            --format go-template='{{.digest}}' \
+            kubexporter/)
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate OCI artifact build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.oras_push.outputs.image }}
+          subject-digest: ${{ steps.oras_push.outputs.digest }}
+          push-to-registry: true
