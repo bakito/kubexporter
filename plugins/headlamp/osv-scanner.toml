@@ -1,0 +1,149 @@
+# Advisories in dev-only build/test tooling pulled in by @kinvolk/headlamp-plugin.
+# None of these packages ship in the plugin bundle (npm audit --omit=dev reports 0).
+# Fixes require major bumps the SDK does not allow; remove entries once a newer
+# @kinvolk/headlamp-plugin resolves them. Entries expire so they get re-reviewed.
+
+[[IgnoredVulns]]
+id = "GHSA-82fw-gwwq-j7x9" # @vitest/mocker (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (@vitest/mocker) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-qxg6-89mg-rqv8" # @vitest/mocker (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (@vitest/mocker) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-848j-6mx2-7j84" # elliptic (low)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (elliptic) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4" # glob (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (glob) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-6jcc-5g8w-32mx" # i18next (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (i18next) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4" # minimatch (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (minimatch) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249" # minimatch (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (minimatch) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p" # tar (moderate)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9" # tar (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tar) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-5gmw-xhrv-c9v3" # tinypool (critical)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tinypool) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-85c8-ppgw-ccpr" # tinypool (critical)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (tinypool) of @kinvolk/headlamp-plugin build tooling, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-g84c-rxfj-3j2c" # webpack-dev-middleware (high)
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (webpack-dev-middleware) of @kinvolk/headlamp-plugin build tooling, not shipped"
