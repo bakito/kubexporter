@@ -38,3 +38,7 @@ jobs:
       - name: Run unit tests
         run: npm test
         working-directory: plugins/headlamp
+
+      - name: Build plugin
+        run: npm run build
+        working-directory: plugins/headlamp
