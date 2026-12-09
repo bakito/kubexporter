@@ -166,41 +166,41 @@
       "last_modified": "2026-12-01T11:01:33Z",
       "resolved": "github:NixOS/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230?lastModified=1796122893&narHash=sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8%3D"
     },
-    "vhs@0.12.1": {
-      "last_modified": "2026-12-01T11:01:33Z",
-      "resolved": "github:NixOS/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230#vhs",
+    "vhs@2.0.0": {
+      "last_modified": "2026-12-08T14:15:20Z",
+      "resolved": "github:NixOS/nixpkgs/9215894a320ddc5c43b6bae70a5aee66b7fe061a#vhs",
       "source": "devbox-search",
-      "version": "0.12.1",
+      "version": "2.0.0",
       "systems": {
         "aarch64-darwin": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/xra2h42gy2c1i3q1jrbydii0k64i0wch-vhs-0.12.1",
+              "path": "/nix/store/zkfrapiw2hz24pbgcwymwb4jjwh7cfp3-vhs-2.0.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/xra2h42gy2c1i3q1jrbydii0k64i0wch-vhs-0.12.1"
+          "store_path": "/nix/store/zkfrapiw2hz24pbgcwymwb4jjwh7cfp3-vhs-2.0.0"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/9kbsqpaq5d2nhg3vv3zbgrdmbnyhf2x3-vhs-0.12.1",
+              "path": "/nix/store/116jpkia5wy5vw3ck82cbkm56d26lfyg-vhs-2.0.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/9kbsqpaq5d2nhg3vv3zbgrdmbnyhf2x3-vhs-0.12.1"
+          "store_path": "/nix/store/116jpkia5wy5vw3ck82cbkm56d26lfyg-vhs-2.0.0"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/xn8jhbzkz2m0ihxlr7xx2ym1myjzjldi-vhs-0.12.1",
+              "path": "/nix/store/dz0vdfkn0h2yca4razhnq4sdh1cz804q-vhs-2.0.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/xn8jhbzkz2m0ihxlr7xx2ym1myjzjldi-vhs-0.12.1"
+          "store_path": "/nix/store/dz0vdfkn0h2yca4razhnq4sdh1cz804q-vhs-2.0.0"
         }
       }
     }
