@@ -4,13 +4,13 @@ go 1.26.11
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.1.3
+	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
 	cloud.google.com/go/storage v1.71.0
 	filippo.io/age v1.3.2
 	github.com/Masterminds/sprig v2.22.0+incompatible
 	github.com/bakito/docs-gen v0.0.8
-	github.com/charmbracelet/x/ansi v0.11.10
+	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/ghodss/yaml v1.0.0
 	github.com/google/uuid v1.6.0
