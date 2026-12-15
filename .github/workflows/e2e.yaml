@@ -18,9 +18,6 @@ concurrency:
 jobs:
   build-e2e-image:
     runs-on: ubuntu-latest
-    outputs:
-      image: kubexporter:e2e
-
     steps:
       - name: 🛎 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +44,7 @@ jobs:
           name: image-tar
           path: /tmp/image.tar
           retention-days: 1
+
   e2e:
     runs-on: ubuntu-latest
     needs: build-e2e-image
@@ -55,6 +53,8 @@ jobs:
       matrix:
         # https://hub.docker.com/r/kindest/node/tags
         k8s_version: ["v1.35.8", "v1.36.4", "v1.37.0"]
+    env:
+      KUBEXPORTER_BIN: ./kubexporter-bin
 
     steps:
       - name: 🛎 Checkout
@@ -62,60 +62,42 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 🔧 Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: 'go.mod'
-
-      - name: 🔧 Install jq
-        uses: dcarbone/install-jq-action@4fcb5062d7ce9bc4382d1a352d19ba3ba2c317c1 # v4.0.1
-
       - name: 📥 Download image tar
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image-tar
           path: /tmp
 
-      - name: 🖼️ Load docker image
+      - name: 📦 Load image and extract binary
         run: |
           docker load -i /tmp/image.tar
-
-      - name: 📦 Extract binary from docker image
-        run: |
           docker create --name kubexporter-container kubexporter:e2e
-          docker cp kubexporter-container:/ko-app/kubexporter ./kubexporter-bin
+          docker cp kubexporter-container:/ko-app/kubexporter "$KUBEXPORTER_BIN"
           docker rm kubexporter-container
-          chmod +x ./kubexporter-bin
 
       - name: 🔐 Install age
         run: sudo apt-get update && sudo apt-get install -y age
 
-      - name: ☸ Install kind with registry
-        uses: bakito/kind-with-registry-action@b13dc5fd599a5c774e7ca721d6e7a34f7269d2d8 # v1.0.1
+      - name: ☸ Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
+          cluster_name: kind
           node_image: kindest/node:${{ matrix.k8s_version }}
           kubectl_version: ${{ matrix.k8s_version }}
-          docker_image_name: kubexporter:e2e
-          docker_image_file: /tmp/image.tar
+
+      - name: 🖼️ Load image into kind
+        run: kind load docker-image kubexporter:e2e
 
       - name: 📡 Start otel collector
         run: |
-          echo "Preparing otel output dir"
           mkdir -p /tmp/otel-output
-          echo "Starting otel/opentelemetry-collector-contrib as a background container"
-          docker run --rm -d \
+          docker run -d \
             --name otel-collector \
             -p 4317:4317 \
-            -v "${{ github.workspace }}/testdata/e2e/otel-collector-config.yaml":/etc/otelcol-contrib/config.yaml:ro \
+            -v "$PWD/testdata/e2e/otel-collector-config.yaml":/etc/otelcol-contrib/config.yaml:ro \
             -v /tmp/otel-output:/etc/otel/output \
-            -u $(id -u) \
+            -u "$(id -u)" \
             otel/opentelemetry-collector-contrib:latest
-          # wait for the container to be up (timeout ~30s)
-          for i in {1..30}; do
-            docker ps --filter "name=otel-collector" --filter "status=running" | grep otel-collector && break
-            sleep 1
-          done
-          docker ps --filter "name=otel-collector" --filter "status=running" || (docker logs otel-collector && exit 1)
 
       - name: 🏗 Set up test namespaces
         run: |
@@ -128,100 +110,57 @@ jobs:
       - name: 🌐 Export all namespaces
         run: |
           echo "## Export all namespaces" >> $GITHUB_STEP_SUMMARY
-          ./kubexporter-bin --config config.yaml --progress simple --target exports-all --otlp-metrics=true >> $GITHUB_STEP_SUMMARY
+          $KUBEXPORTER_BIN --config config.yaml --progress simple --target exports-all --otlp-metrics=true >> $GITHUB_STEP_SUMMARY
           testdata/e2e/verify-namespaces.sh exports-all e2e-ns1 e2e-ns2 e2e-ns3
 
       - name: 1️⃣ Export a single namespace
         run: |
           echo "## Export a single namespace" >> $GITHUB_STEP_SUMMARY
-          ./kubexporter-bin --config config.yaml --progress simple --target exports-single --namespace e2e-ns1 --otlp-metrics=false >> $GITHUB_STEP_SUMMARY
+          $KUBEXPORTER_BIN --config config.yaml --progress simple --target exports-single --namespace e2e-ns1 --otlp-metrics=false >> $GITHUB_STEP_SUMMARY
           testdata/e2e/verify-namespaces.sh exports-single e2e-ns1
 
       - name: 2️⃣ Export two namespaces
         run: |
           echo "## Export two namespaces" >> $GITHUB_STEP_SUMMARY
-          ./kubexporter-bin --config config.yaml --progress simple --target exports-two --namespace e2e-ns1 --namespace e2e-ns2 --otlp-metrics=false >> $GITHUB_STEP_SUMMARY
+          $KUBEXPORTER_BIN --config config.yaml --progress simple --target exports-two --namespace e2e-ns1 --namespace e2e-ns2 --otlp-metrics=false >> $GITHUB_STEP_SUMMARY
           testdata/e2e/verify-namespaces.sh exports-two e2e-ns1 e2e-ns2
 
       - name: 🚀 Run Exporter as k8s Job
         id: run_as_k8s_job
-        continue-on-error: true
         run: |
           kubectl create ns e2e
           kubectl apply -n e2e -f testdata/e2e/job-with-rbac.yaml
           echo "Waiting for Job to be terminated"
           kubectl wait --for=condition=complete job/kubexporter -n e2e --timeout=30s
+
       - name: 📜 Print k8s logs
+        if: ${{ !cancelled() && steps.run_as_k8s_job.outcome != 'skipped' }}
         run: |
           echo "## Run Exporter as k8s Job" >> $GITHUB_STEP_SUMMARY
           kubectl logs -n e2e -l e2e=kubexporter --tail=10000 >> $GITHUB_STEP_SUMMARY
 
-      - name: 🧐 Fail if 'Run Exporter as k8s Job' failed
-        if: steps.run_as_k8s_job.outcome=='failure'
-        run: |
-          echo "Step 'Run Exporter as k8s Job' failed: Check the logs as well as the job summary for errors"
-          exit 1
       - name: 📊 Verify metrics were pushed
         run: |
-          test -s /tmp/otel-output/metrics.json || (echo "No metrics received" && exit 1)
+          test -s /tmp/otel-output/metrics.json || (echo "No metrics received" && docker logs otel-collector && exit 1)
           echo "## Metrics" >> $GITHUB_STEP_SUMMARY
           echo '```json' >> $GITHUB_STEP_SUMMARY
-          cat /tmp/otel-output/metrics.json | jq >> $GITHUB_STEP_SUMMARY
+          jq . /tmp/otel-output/metrics.json >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           testdata/e2e/verify-metrics.sh /tmp/otel-output/metrics.json
 
-      - name: 🔑 Test AES encryption roundtrip
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
+      - name: 🔐 Test encryption
         run: |
-          testdata/e2e/test-aes-encryption.sh
-          echo "## AES Encryption Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ AES encryption and decryption roundtrip passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔑 Test AES encryption with K8s secret
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-aes-encryption-k8s-secret.sh
-          echo "## AES Encryption with K8s Secret Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ AES encryption with K8s secret key resolution passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔐 Test age encryption roundtrip
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-age-encryption.sh
-          echo "## Age Encryption Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ Age encryption and decryption roundtrip passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔐 Test age encryption with K8s secret
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-age-encryption-k8s-secret.sh
-          echo "## Age Encryption with K8s Secret Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ Age encryption with K8s secret key resolution passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔑 Test AES encryption during export
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-aes-encryption-during-export.sh
-          echo "## AES Encryption During Export Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ AES encryption during export passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔐 Test age encryption during export
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-age-encryption-during-export.sh
-          echo "## Age Encryption During Export Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ Age encryption during export passed" >> $GITHUB_STEP_SUMMARY
-
-      - name: 🔐 Test age identity file path
-        env:
-          KUBEXPORTER_BIN: ./kubexporter-bin
-        run: |
-          testdata/e2e/test-age-identity-file.sh
-          echo "## Age Identity File Path Test" >> $GITHUB_STEP_SUMMARY
-          echo "✓ Age identity file path decryption passed" >> $GITHUB_STEP_SUMMARY
+          echo "## Encryption Tests" >> $GITHUB_STEP_SUMMARY
+          for test in \
+            test-aes-encryption \
+            test-aes-encryption-k8s-secret \
+            test-age-encryption \
+            test-age-encryption-k8s-secret \
+            test-aes-encryption-during-export \
+            test-age-encryption-during-export \
+            test-age-identity-file; do
+            echo "::group::$test"
+            "testdata/e2e/$test.sh"
+            echo "::endgroup::"
+            echo "- ✓ $test" >> $GITHUB_STEP_SUMMARY
+          done
