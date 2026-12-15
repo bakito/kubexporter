@@ -218,7 +218,7 @@ func TestDecryptFields(t *testing.T) {
 
 // TestEncrypted_Setup_Age tests age encryption setup.
 func TestEncrypted_Setup_Age(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate age identity: %v", err)
 	}
@@ -283,7 +283,7 @@ func TestEncrypted_Setup_Age(t *testing.T) {
 // TestEncrypted_Age_RoundTrip tests age encryption and decryption roundtrip.
 func TestEncrypted_Age_RoundTrip(t *testing.T) {
 	t.Setenv(EnvAgePublicKey, "")
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate age identity: %v", err)
 	}
@@ -323,7 +323,7 @@ func TestEncrypted_Age_RoundTrip(t *testing.T) {
 // TestDecryptFields_Age tests decryptFields with age encrypted values.
 func TestDecryptFields_Age(t *testing.T) {
 	t.Setenv(EnvAgePublicKey, "")
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate age identity: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestDecryptFields_Mixed(t *testing.T) {
 		t.Fatalf("AES Setup failed: %v", err)
 	}
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate age identity: %v", err)
 	}
