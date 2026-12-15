@@ -165,7 +165,7 @@ func TestAgePrefix(t *testing.T) {
 }
 
 func TestNewAgeEncryptor_valid_keys(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate identity: %v", err)
 	}
@@ -190,6 +190,18 @@ func TestNewAgeEncryptor_invalid_public_key(t *testing.T) {
 	_, err := NewAgeEncryptor("not-a-valid-age-key", "")
 	if err == nil {
 		t.Error("expected error for invalid public key")
+	}
+}
+
+func TestNewAgeEncryptor_multiple_public_keys(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatalf("failed to generate identity: %v", err)
+	}
+	publicKey := identity.Recipient().String()
+
+	if _, err := NewAgeEncryptor(publicKey+"\n"+publicKey, ""); err == nil {
+		t.Error("expected error for multiple public keys")
 	}
 }
 
@@ -226,7 +238,7 @@ func TestAgeEncryptor_Encrypt_no_recipients(t *testing.T) {
 }
 
 func TestAgeEncryptor_Encrypt_Decrypt_Roundtrip(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate identity: %v", err)
 	}
@@ -250,6 +262,28 @@ func TestAgeEncryptor_Encrypt_Decrypt_Roundtrip(t *testing.T) {
 
 	// Decrypt
 	decrypted, err := enc.Decrypt(armored)
+	if err != nil {
+		t.Fatalf("failed to decrypt: %v", err)
+	}
+	if decrypted != plaintext {
+		t.Errorf("expected %q, got %q", plaintext, decrypted)
+	}
+}
+
+// TestAgeEncryptor_X25519_Roundtrip ensures classic X25519 keys remain supported.
+func TestAgeEncryptor_X25519_Roundtrip(t *testing.T) {
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // SA1019: verify support of existing X25519 keys
+	if err != nil {
+		t.Fatalf("failed to generate identity: %v", err)
+	}
+
+	enc, err := NewAgeEncryptor(identity.Recipient().String(), identity.String())
+	if err != nil {
+		t.Fatalf("failed to create encryptor: %v", err)
+	}
+
+	plaintext := "secret data to encrypt with age"
+	decrypted, err := enc.Decrypt(strings.TrimPrefix(enc.Encrypt(plaintext), AgePrefix))
 	if err != nil {
 		t.Fatalf("failed to decrypt: %v", err)
 	}

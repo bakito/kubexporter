@@ -44,11 +44,17 @@ func NewAgeEncryptor(publicKey, identity string) (*AgeEncryptor, error) {
 	e := &AgeEncryptor{}
 
 	if publicKey != "" {
-		recipient, err := age.ParseX25519Recipient(publicKey)
+		// Accepts post-quantum (age1pq1...) as well as classic X25519 (age1...) public keys.
+		//nolint:staticcheck // SA1019: existing X25519 keys must remain supported
+		recipients, err := age.ParseRecipients(strings.NewReader(publicKey))
 		if err != nil {
 			return nil, fmt.Errorf("invalid age public key: %w", err)
 		}
-		e.recipients = []age.Recipient{recipient}
+		// age can not encrypt for a mix of classic and post-quantum recipients, only a single key is supported.
+		if len(recipients) != 1 {
+			return nil, fmt.Errorf("invalid age public key: expected exactly one key, got %d", len(recipients))
+		}
+		e.recipients = recipients
 	}
 
 	if identity != "" {
