@@ -2,8 +2,8 @@
   "lockfile_version": "1",
   "packages": {
     "ffmpeg@9.0.2": {
-      "last_modified": "2026-12-01T11:01:33Z",
-      "resolved": "github:NixOS/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230#ffmpeg",
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#ffmpeg",
       "source": "devbox-search",
       "version": "9.0.2",
       "systems": {
@@ -11,106 +11,106 @@
           "outputs": [
             {
               "name": "bin",
-              "path": "/nix/store/9vmyfbjv3jmr95y2szf3y1jff7b0d770-ffmpeg-9.0.2-bin",
+              "path": "/nix/store/j0skql9lf832wqqxmmflfg24jf3ji742-ffmpeg-9.0.2-bin",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/wgicf4w3ck4hgxl5i4rd884md87nyzr0-ffmpeg-9.0.2-man",
+              "path": "/nix/store/8p6fy3xyacygqa4z2h1xq1y7sfbxq982-ffmpeg-9.0.2-man",
               "default": true
             },
             {
               "name": "data",
-              "path": "/nix/store/3vbs1g1x66kd803pwcrch6x3yiwid3zk-ffmpeg-9.0.2-data"
+              "path": "/nix/store/8h7m55l76j9ymcr6ncnpr6agq6wcw6xw-ffmpeg-9.0.2-data"
             },
             {
               "name": "dev",
-              "path": "/nix/store/ss93271gdl5jy7cfjc1mhgiw76kssr4v-ffmpeg-9.0.2-dev"
+              "path": "/nix/store/mr4znqzpa29cgzlrkj26497yhczfdccl-ffmpeg-9.0.2-dev"
             },
             {
               "name": "doc",
-              "path": "/nix/store/9m7l78z07mfqxh0ic0hnmfarahrdbn3r-ffmpeg-9.0.2-doc"
+              "path": "/nix/store/y6jzypi507ykg8fk2zvpj94qwp1kqjlq-ffmpeg-9.0.2-doc"
             },
             {
               "name": "lib",
-              "path": "/nix/store/2xclcp32y5rxj3i9h22nxm51dc71plyl-ffmpeg-9.0.2-lib"
+              "path": "/nix/store/avxxdbvijfzf5fy3gbvzni8x09522qzd-ffmpeg-9.0.2-lib"
             },
             {
               "name": "out",
-              "path": "/nix/store/k20i4ffk71mqg7gsrvanz8j8xhzw36n0-ffmpeg-9.0.2"
+              "path": "/nix/store/f4wn0hqsx43v4j1wmjd12lw5vjma0s8z-ffmpeg-9.0.2"
             }
           ],
-          "store_path": "/nix/store/9vmyfbjv3jmr95y2szf3y1jff7b0d770-ffmpeg-9.0.2-bin"
+          "store_path": "/nix/store/j0skql9lf832wqqxmmflfg24jf3ji742-ffmpeg-9.0.2-bin"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "bin",
-              "path": "/nix/store/k54lbzdda96ydsscyha5pi7bm7dgkqcy-ffmpeg-9.0.2-bin",
+              "path": "/nix/store/x5lxgkkbf3namjx74b47a9fxgf8li7j1-ffmpeg-9.0.2-bin",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/p3w019l29jqxn3iy36j0g4r4xj3dgd2b-ffmpeg-9.0.2-man",
+              "path": "/nix/store/lycyx553rqwlskypqcda7lamb3rwd9cp-ffmpeg-9.0.2-man",
               "default": true
             },
             {
               "name": "data",
-              "path": "/nix/store/zxs7hyqy8529qgdafnla0s400xkd810s-ffmpeg-9.0.2-data"
+              "path": "/nix/store/60i945gzy34p755yb6673wk0a4n21rqk-ffmpeg-9.0.2-data"
             },
             {
               "name": "dev",
-              "path": "/nix/store/p328dvdw0m4z16jra5wnvdccfpwlss4j-ffmpeg-9.0.2-dev"
+              "path": "/nix/store/0ydbizwxzvs1hfjr3mzcihpy66gvih9h-ffmpeg-9.0.2-dev"
             },
             {
               "name": "doc",
-              "path": "/nix/store/di98rg9aka8v80zrp2qws428fiz3z7sv-ffmpeg-9.0.2-doc"
+              "path": "/nix/store/d6bf5za5b4867b5ppr6z1sn6czgwyfv8-ffmpeg-9.0.2-doc"
             },
             {
               "name": "lib",
-              "path": "/nix/store/s2xp3xhq46qvbz8mlmqab672slmg0yw2-ffmpeg-9.0.2-lib"
+              "path": "/nix/store/81ql0ndx32aypmizm6s5fvdwlayjh7m4-ffmpeg-9.0.2-lib"
             },
             {
               "name": "out",
-              "path": "/nix/store/z71ixwc580a0j0yjjy1468pldfdp0rpf-ffmpeg-9.0.2"
+              "path": "/nix/store/h08avqqqz1wpnyclykz5wkbhmbnlv7xm-ffmpeg-9.0.2"
             }
           ],
-          "store_path": "/nix/store/k54lbzdda96ydsscyha5pi7bm7dgkqcy-ffmpeg-9.0.2-bin"
+          "store_path": "/nix/store/x5lxgkkbf3namjx74b47a9fxgf8li7j1-ffmpeg-9.0.2-bin"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "bin",
-              "path": "/nix/store/7bkyv5w5fwijn8mgsqdqpmcd88gvr520-ffmpeg-9.0.2-bin",
+              "path": "/nix/store/fmfmlyjsdlff8fvrwx7zj1zy97966iqi-ffmpeg-9.0.2-bin",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/npv3jpnr1zcccfwdwkrwj5b2fxsc5c2p-ffmpeg-9.0.2-man",
+              "path": "/nix/store/5wvqh55gvh2m4drpn6c36yz79inx3354-ffmpeg-9.0.2-man",
               "default": true
             },
             {
               "name": "data",
-              "path": "/nix/store/ib2dmdcya8il2li49my647vyk3if673p-ffmpeg-9.0.2-data"
+              "path": "/nix/store/sda2vjbsj8rbjiqiljcr6x8ca8ydw2g1-ffmpeg-9.0.2-data"
             },
             {
               "name": "dev",
-              "path": "/nix/store/48vimn7avai155z8nasws3g9ja4wh0r5-ffmpeg-9.0.2-dev"
+              "path": "/nix/store/764mqhjqpfdnp6d1qi2pbb0g3gwl6k5s-ffmpeg-9.0.2-dev"
             },
             {
               "name": "doc",
-              "path": "/nix/store/q66lmx3blhy7flwb1ysb3782jg8jd5jy-ffmpeg-9.0.2-doc"
+              "path": "/nix/store/vq7n371hmmp2bqin8rk8f7hy4rkhqv25-ffmpeg-9.0.2-doc"
             },
             {
               "name": "lib",
-              "path": "/nix/store/ksgkyc3dmh843i3khl4j5snpf3hy49nw-ffmpeg-9.0.2-lib"
+              "path": "/nix/store/qwqsk8h2jbr1vf4s4as3zq7fm4ppzp8b-ffmpeg-9.0.2-lib"
             },
             {
               "name": "out",
-              "path": "/nix/store/nx180v5nzs2vbjqjcl5k0fqp11agijq5-ffmpeg-9.0.2"
+              "path": "/nix/store/7f710iyc86plrz54s22d7a68xq9ihrwx-ffmpeg-9.0.2"
             }
           ],
-          "store_path": "/nix/store/7bkyv5w5fwijn8mgsqdqpmcd88gvr520-ffmpeg-9.0.2-bin"
+          "store_path": "/nix/store/fmfmlyjsdlff8fvrwx7zj1zy97966iqi-ffmpeg-9.0.2-bin"
         }
       }
     },
@@ -163,8 +163,8 @@
       }
     },
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
-      "last_modified": "2026-12-01T11:01:33Z",
-      "resolved": "github:NixOS/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230?lastModified=1796122893&narHash=sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8%3D"
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575?lastModified=1797493581&narHash=sha256-HMxPvn%2BE8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A%3D"
     },
     "vhs@2.0.1": {
       "last_modified": "2026-12-17T07:46:21Z",
