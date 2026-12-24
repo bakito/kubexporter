@@ -55,6 +55,47 @@ var rootCmd = &cobra.Command{
 	},
 }
 
+func init() {
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file")
+	rootCmd.Flags().
+		BoolP("exclude-defaults", "d", false, "If enabled, default excludes will be applied. ["+strings.Join(types.DefaultExcludedKinds, ", ")+"]")
+
+	rootCmd.Flags().StringP(cflagP("target", "t", "exports"))
+	rootCmd.Flags().IntP(cflagP("worker", "w", 1))
+	rootCmd.Flags().BoolP(cflagP("clear-target", "c", false))
+	rootCmd.Flags().BoolP(cflagP("quiet", "q", false))
+	rootCmd.Flags().BoolP(cflagP("verbose", "v", false))
+	rootCmd.Flags().Bool(cflag("summary", false))
+	rootCmd.Flags().Bool(cflag("size", false))
+	rootCmd.Flags().Bool(cflag("otlp-metrics", false))
+	rootCmd.Flags().Bool(cflag("openreports", false))
+	rootCmd.Flags().BoolP(cflagP("archive", "a", false))
+	rootCmd.Flags().StringP(cflagP("progress", "p", string(types.ProgressBar)))
+	rootCmd.Flags().BoolP(cflagP("lists", "l", false))
+	rootCmd.Flags().StringSliceP(cflagP("include-kinds", "i", []string{}))
+	rootCmd.Flags().StringSliceP(cflagP("exclude-kinds", "e", []string{}))
+	rootCmd.Flags().Duration(cflag[time.Duration]("created-within", 0))
+	rootCmd.Flags().StringSliceP(cflagP("namespace", "n", []string{}))
+	rootCmd.Flags().Bool(cflag("include-cluster-resources", false))
+
+	configFlags = genericclioptions.NewConfigFlags(true)
+	configFlags.Namespace = nil
+	configFlags.CacheDir = nil
+	configFlags.AddFlags(rootCmd.Flags())
+
+	printFlags = &genericclioptions.PrintFlags{
+		OutputFormat:       new(types.DefaultFormat),
+		JSONYamlPrintFlags: genericclioptions.NewJSONYamlPrintFlags(),
+	}
+	printFlags.AddFlags(rootCmd)
+
+	// silence klog log output
+	fs := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	klog.InitFlags(fs)
+	_ = fs.Parse([]string{"-logtostderr=false"})
+	klog.SetOutput(io.Discard)
+}
+
 func readConfig(
 	cmd *cobra.Command,
 	configFlags *genericclioptions.ConfigFlags,
@@ -187,45 +228,4 @@ func run() error {
 	stopAfterFunc := context.AfterFunc(ctx, stop)
 	defer stopAfterFunc()
 	return rootCmd.ExecuteContext(ctx)
-}
-
-func init() {
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file")
-	rootCmd.Flags().
-		BoolP("exclude-defaults", "d", false, "If enabled, default excludes will be applied. ["+strings.Join(types.DefaultExcludedKinds, ", ")+"]")
-
-	rootCmd.Flags().StringP(cflagP("target", "t", "exports"))
-	rootCmd.Flags().IntP(cflagP("worker", "w", 1))
-	rootCmd.Flags().BoolP(cflagP("clear-target", "c", false))
-	rootCmd.Flags().BoolP(cflagP("quiet", "q", false))
-	rootCmd.Flags().BoolP(cflagP("verbose", "v", false))
-	rootCmd.Flags().Bool(cflag("summary", false))
-	rootCmd.Flags().Bool(cflag("size", false))
-	rootCmd.Flags().Bool(cflag("otlp-metrics", false))
-	rootCmd.Flags().Bool(cflag("openreports", false))
-	rootCmd.Flags().BoolP(cflagP("archive", "a", false))
-	rootCmd.Flags().StringP(cflagP("progress", "p", string(types.ProgressBar)))
-	rootCmd.Flags().BoolP(cflagP("lists", "l", false))
-	rootCmd.Flags().StringSliceP(cflagP("include-kinds", "i", []string{}))
-	rootCmd.Flags().StringSliceP(cflagP("exclude-kinds", "e", []string{}))
-	rootCmd.Flags().Duration(cflag[time.Duration]("created-within", 0))
-	rootCmd.Flags().StringSliceP(cflagP("namespace", "n", []string{}))
-	rootCmd.Flags().Bool(cflag("include-cluster-resources", false))
-
-	configFlags = genericclioptions.NewConfigFlags(true)
-	configFlags.Namespace = nil
-	configFlags.CacheDir = nil
-	configFlags.AddFlags(rootCmd.Flags())
-
-	printFlags = &genericclioptions.PrintFlags{
-		OutputFormat:       new(types.DefaultFormat),
-		JSONYamlPrintFlags: genericclioptions.NewJSONYamlPrintFlags(),
-	}
-	printFlags.AddFlags(rootCmd)
-
-	// silence klog log output
-	fs := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
-	klog.InitFlags(fs)
-	_ = fs.Parse([]string{"-logtostderr=false"})
-	klog.SetOutput(io.Discard)
 }

@@ -510,17 +510,17 @@ func (c *Config) SortSliceFields(res *GroupResource, us unstructured.Unstructure
 					switch sl[0].(type) {
 					case string:
 						slices.SortFunc(sl, func(a, b any) int {
-							//nolint:forcetypeassert
+							//nolint:forcetypeassert // element type is checked by the enclosing type switch
 							return strings.Compare(a.(string), b.(string))
 						})
 					case int64:
 						slices.SortFunc(sl, func(a, b any) int {
-							//nolint:forcetypeassert
+							//nolint:forcetypeassert // element type is checked by the enclosing type switch
 							return int(a.(int64)) - int(b.(int64))
 						})
 					case float64:
 						slices.SortFunc(sl, func(a, b any) int {
-							//nolint:forcetypeassert
+							//nolint:forcetypeassert // element type is checked by the enclosing type switch
 							fa, fb := a.(float64), b.(float64)
 							if fa < fb {
 								return -1

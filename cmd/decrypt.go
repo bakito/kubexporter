@@ -50,6 +50,12 @@ var (
 	}
 )
 
+func init() {
+	rootCmd.AddCommand(decrypt)
+	aesKeyFlags(decrypt, "decryption")
+	ageKeyFlags(decrypt, "decryption")
+}
+
 func evaluateAesKey(cmd *cobra.Command) (key string, err error) {
 	// 	use flag aes key value
 	key = aesKey
@@ -116,12 +122,6 @@ func evaluateAgeKey(cmd *cobra.Command) (key string, err error) {
 
 	// The identity might be a file path, so read it if necessary
 	return encryption.ReadAgeIdentity(key)
-}
-
-func init() {
-	rootCmd.AddCommand(decrypt)
-	aesKeyFlags(decrypt, "decryption")
-	ageKeyFlags(decrypt, "decryption")
 }
 
 func aesKeyFlags(cmd *cobra.Command, mode string) {
