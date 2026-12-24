@@ -10,6 +10,7 @@ import (
 // countingProgress records the increments of the resource bar.
 type countingProgress struct {
 	progress.Progress
+
 	total     int
 	increment int
 }

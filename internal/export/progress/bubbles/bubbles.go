@@ -125,6 +125,7 @@ type model struct {
 
 type workerState struct {
 	progress.Step
+
 	percent float64
 	icon    string
 }

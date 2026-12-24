@@ -241,10 +241,8 @@ func buildReport(
 	results, summary := buildReportResults(stats, start, resources, now, prevReport)
 
 	return &openreportsv1alpha1.Report{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: openreportsv1alpha1.SchemeGroupVersion.String(),
-			Kind:       "Report",
-		},
+		APIVersion: openreportsv1alpha1.SchemeGroupVersion.String(),
+		Kind:       "Report",
 		ObjectMeta: reportMeta(now, target, cfg),
 		Source:     "kubexporter",
 		Results:    results,
