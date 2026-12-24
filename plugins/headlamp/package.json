@@ -30,5 +30,11 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0",
+    "parse5": "^8.1.1",
+    "tar": "^8.0.0"
   }
 }
