@@ -15,7 +15,7 @@ require (
 	github.com/ghodss/yaml v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/mattn/go-isatty v0.0.24
-	github.com/mattn/go-runewidth v0.0.32
+	github.com/mattn/go-runewidth v0.0.33
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/openreports/reports-api v0.2.1
 	github.com/spf13/cobra v1.10.2
