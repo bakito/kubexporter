@@ -33,7 +33,6 @@
       "before 6am on monday"
     ]
   },
-  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "labels": [
       "security"
