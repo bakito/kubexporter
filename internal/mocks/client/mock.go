@@ -172,6 +172,26 @@ func (mr *MockNamespaceableResourceInterfaceMockRecorder) DeleteCollection(ctx, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteCollection", reflect.TypeOf((*MockNamespaceableResourceInterface)(nil).DeleteCollection), ctx, options, listOptions)
 }
 
+// DeleteWithResult mocks base method.
+func (m *MockNamespaceableResourceInterface) DeleteWithResult(ctx context.Context, name string, options v1.DeleteOptions, subresources ...string) (v1.APIResult, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, name, options}
+	for _, a := range subresources {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "DeleteWithResult", varargs...)
+	ret0, _ := ret[0].(v1.APIResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteWithResult indicates an expected call of DeleteWithResult.
+func (mr *MockNamespaceableResourceInterfaceMockRecorder) DeleteWithResult(ctx, name, options any, subresources ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, name, options}, subresources...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteWithResult", reflect.TypeOf((*MockNamespaceableResourceInterface)(nil).DeleteWithResult), varargs...)
+}
+
 // Get mocks base method.
 func (m *MockNamespaceableResourceInterface) Get(ctx context.Context, name string, options v1.GetOptions, subresources ...string) (*unstructured.Unstructured, error) {
 	m.ctrl.T.Helper()
@@ -401,6 +421,26 @@ func (m *MockResourceInterface) DeleteCollection(ctx context.Context, options v1
 func (mr *MockResourceInterfaceMockRecorder) DeleteCollection(ctx, options, listOptions any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteCollection", reflect.TypeOf((*MockResourceInterface)(nil).DeleteCollection), ctx, options, listOptions)
+}
+
+// DeleteWithResult mocks base method.
+func (m *MockResourceInterface) DeleteWithResult(ctx context.Context, name string, options v1.DeleteOptions, subresources ...string) (v1.APIResult, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, name, options}
+	for _, a := range subresources {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "DeleteWithResult", varargs...)
+	ret0, _ := ret[0].(v1.APIResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteWithResult indicates an expected call of DeleteWithResult.
+func (mr *MockResourceInterfaceMockRecorder) DeleteWithResult(ctx, name, options any, subresources ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, name, options}, subresources...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteWithResult", reflect.TypeOf((*MockResourceInterface)(nil).DeleteWithResult), varargs...)
 }
 
 // Get mocks base method.
