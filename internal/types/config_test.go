@@ -336,17 +336,12 @@ func TestConfig_Validate(t *testing.T) {
 			},
 		},
 		{
-			name: "should set progress default to bar when invalid",
+			name: "should fail when progress is invalid",
 			setup: func(c *types.Config) {
 				c.Progress = "foo"
 			},
-			wantErr: false,
-			validate: func(t *testing.T, c *types.Config) {
-				t.Helper()
-				if c.Progress != types.ProgressBar {
-					t.Errorf("expected ProgressBar, but got %v", c.Progress)
-				}
-			},
+			wantErr: true,
+			errStr:  `unknown progress mode "foo", must be one of: bar, bubbles, simple, none`,
 		},
 		{
 			name: "openreports config is accepted by Validate",

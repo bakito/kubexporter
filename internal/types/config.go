@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"text/template"
 	"time"
 
@@ -177,6 +178,8 @@ type Config struct {
 
 	excludedSet set
 	includedSet set
+	// templates caches the parsed file name templates
+	templates   sync.Map
 	log         log.YALI
 	configFlags *genericclioptions.ConfigFlags
 	PrintFlags  *genericclioptions.PrintFlags `json:"-" yaml:"-"`
@@ -200,13 +203,10 @@ func (c *Config) normalizeNamespaces() {
 	for i := range ns {
 		ns[i] = strings.TrimSpace(ns[i])
 	}
-	if ns == nil {
-		ns = EmptyNamespaces()
-	} else {
-		slices.Sort(ns)
-		ns = slices.Compact(ns)
-	}
-	c.Namespaces = ns
+	// an empty namespace means all namespaces and is no namespace filter
+	ns = slices.DeleteFunc(ns, func(n string) bool { return n == "" })
+	slices.Sort(ns)
+	c.Namespaces = slices.Compact(ns)
 }
 
 func EmptyNamespaces() []string {
@@ -625,7 +625,7 @@ func (c *Config) ListFileName(res *GroupResource, namespace string) (string, err
 }
 
 func (c *Config) fileNameInternal(res *GroupResource, namespace, name, templ string) (string, error) {
-	t, err := template.New("base").Funcs(sprig.TxtFuncMap()).Parse(templ)
+	t, err := c.fileNameTemplate(templ)
 	if err != nil {
 		return "", err
 	}
@@ -647,6 +647,25 @@ func (c *Config) fileNameInternal(res *GroupResource, namespace, name, templ str
 	}
 	return filepath.Join(pathElements...), err
 }
+
+// fileNameTemplate returns the parsed template. Templates are parsed only once, as
+// the file name is generated for every single exported resource.
+func (c *Config) fileNameTemplate(templ string) (*template.Template, error) {
+	if cached, ok := c.templates.Load(templ); ok {
+		if t, ok := cached.(*template.Template); ok {
+			return t, nil
+		}
+	}
+	t, err := template.New("base").Funcs(sprig.TxtFuncMap()).Parse(templ)
+	if err != nil {
+		return nil, err
+	}
+	c.templates.Store(templ, t)
+	return t, nil
+}
+
+// ProgressModes are all supported progress modes.
+var ProgressModes = []Progress{ProgressBar, ProgressBarBubbles, ProgressSimple, ProgressNone}
 
 // Validate the config.
 func (c *Config) Validate() error {
@@ -685,8 +704,15 @@ func (c *Config) Validate() error {
 		c.Progress = ProgressNone
 	}
 
-	if c.Progress != ProgressSimple && c.Progress != ProgressNone && c.Progress != ProgressBarBubbles {
+	if c.Progress == "" {
 		c.Progress = ProgressBar
+	}
+	if !slices.Contains(ProgressModes, c.Progress) {
+		modes := make([]string, len(ProgressModes))
+		for i, m := range ProgressModes {
+			modes[i] = string(m)
+		}
+		return fmt.Errorf("unknown progress mode %q, must be one of: %s", c.Progress, strings.Join(modes, ", "))
 	}
 	return nil
 }

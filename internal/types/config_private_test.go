@@ -16,7 +16,7 @@ func TestConfig_normalizeNamespaces(t *testing.T) {
 			name:       "should have no namespaces",
 			namespace:  nil,
 			namespaces: nil,
-			expected:   EmptyNamespaces(),
+			expected:   nil,
 		},
 		{
 			name:       "should sort and dedup namespaces",
@@ -52,6 +52,9 @@ func TestConfig_normalizeNamespaces(t *testing.T) {
 			}
 			cfg.normalizeNamespaces()
 
+			if len(cfg.Namespaces) == 0 && len(tt.expected) == 0 {
+				return
+			}
 			if !reflect.DeepEqual(cfg.Namespaces, tt.expected) {
 				t.Errorf("normalizeNamespaces() = %v, want %v", cfg.Namespaces, tt.expected)
 			}

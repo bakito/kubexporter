@@ -190,6 +190,10 @@ func readConfig(
 
 	config.Encrypted.KindFields = config.Masked.KindFields.Diff(config.Encrypted.KindFields)
 
+	if err := config.Validate(); err != nil {
+		return nil, err
+	}
+
 	correctProgressForNonTerminalRun(config)
 
 	return config, nil
@@ -212,7 +216,7 @@ func correctProgressForNonTerminalRun(config *types.Config) {
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
 	if err := run(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, err)
 		if errors.Is(err, context.Canceled) {
 			os.Exit(exitCodeCanceled)
 		}

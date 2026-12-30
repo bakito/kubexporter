@@ -175,3 +175,29 @@ func TestWorkerIDs(t *testing.T) {
 		t.Errorf("expected worker ids 1 and 2, but got %d and %d", w1.id, w2.id)
 	}
 }
+
+func TestLabelWidthAdaptsToTheTerminalWidth(t *testing.T) {
+	sh := newShared(1, 60, progress.DefaultStyles())
+
+	// unknown width
+	if got := sh.currentLabelWidth(); got != 60 {
+		t.Errorf("expected the full label width, but got %d", got)
+	}
+
+	width := 200
+	sh.terminalWidth = func() int { return width }
+	if got := sh.currentLabelWidth(); got != 60 || !sh.wide() {
+		t.Errorf("expected the full label width on a wide terminal, but got %d", got)
+	}
+
+	// on narrow terminals the label, a minimal bar and the fixed columns must fit
+	for _, width = range []int{60, 80, 99} {
+		got := sh.currentLabelWidth()
+		if sh.wide() {
+			t.Errorf("width %d: expected the details to be hidden", width)
+		}
+		if got+fixedWidth+progress.MinBarWidth > width {
+			t.Errorf("width %d: label width %d does not leave room for the bar", width, got)
+		}
+	}
+}

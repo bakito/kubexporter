@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/mattn/go-runewidth"
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 
@@ -18,33 +17,29 @@ import (
 )
 
 const (
-	mainBarTitle = "Resources"
-
 	iconMain   = "📦"
 	iconSearch = "🔍"
 	iconExport = "👷"
-)
 
-var (
-	styleFiller  = lipgloss.NewStyle().Foreground(lipgloss.Color("#316CE6"))
-	stylePadding = lipgloss.NewStyle().Foreground(lipgloss.Color("#5F5F5F"))
-	styleMain    = lipgloss.NewStyle().Bold(true)
-	styleLabel   = lipgloss.NewStyle().Foreground(lipgloss.Color("#8A8A8A"))
-	styleDetails = lipgloss.NewStyle().Foreground(lipgloss.Color("#8A8A8A"))
+	// detailsWidth is the width of the trailing details column, which is only shown on wide terminals.
+	detailsWidth = 11
+	// fixedWidth is the width of all columns except the label, the bar itself and the
+	// details: elapsed time (8), icon and separators (4) and counters (20).
+	fixedWidth = 32
+	// wideTerminal is the terminal width the details column is shown from.
+	wideTerminal = 100
 )
 
 // NewProgress creates a new progress bar based progress.
 func NewProgress(resources []*types.GroupResource) progress.Progress {
-	labelWidth := runewidth.StringWidth(mainBarTitle)
-	for _, res := range resources {
-		labelWidth = max(labelWidth, runewidth.StringWidth(res.GroupKind()))
-	}
+	labelWidth := progress.LabelWidth(resources)
 	// the bars are refreshed manually, so the console is only redrawn if something
 	// actually changed, which avoids flickering on slow consoles like the windows one
 	ref := newRefresher(refreshRate(), idleRefreshRate)
-	p := newMpbProgress(mpb.New(mpb.WithManualRefresh(ref.ch)), len(resources), labelWidth)
-	p.shared.refresh = ref
-	return p
+	sh := newShared(len(resources), labelWidth, progress.DefaultStyles())
+	sh.terminalWidth = progress.TerminalWidth
+	sh.refresh = ref
+	return newMpbProgressWith(mpb.New(mpb.WithManualRefresh(ref.ch)), sh)
 }
 
 // refreshRate is the shortest interval the bars are redrawn with. The windows console is
@@ -120,12 +115,20 @@ func (r *refresher) close() {
 	}
 }
 
-func newMpbProgress(prog *mpb.Progress, resources, labelWidth int) *mpbProgress {
-	sh := &shared{
+func newShared(resources, labelWidth int, styles progress.Styles) *shared {
+	return &shared{
 		mainTotal:  int64(resources),
 		labelWidth: labelWidth,
+		styles:     styles,
 	}
-	sh.mainBar = newMpbMainBar(prog, resources, sh)
+}
+
+func newMpbProgress(prog *mpb.Progress, resources, labelWidth int) *mpbProgress {
+	return newMpbProgressWith(prog, newShared(resources, labelWidth, progress.DefaultStyles()))
+}
+
+func newMpbProgressWith(prog *mpb.Progress, sh *shared) *mpbProgress {
+	sh.mainBar = newMpbMainBar(prog, int(sh.mainTotal), sh)
 	return &mpbProgress{
 		prog:   prog,
 		shared: sh,
@@ -141,6 +144,32 @@ type shared struct {
 	labelWidth  int
 	workers     []*mpbProgress
 	refresh     *refresher
+	styles      progress.Styles
+	// terminalWidth returns the current width of the terminal, or 0 if it is unknown.
+	terminalWidth func() int
+}
+
+// currentLabelWidth is the width of the label column. On narrow terminals it is reduced
+// and the labels are truncated, so a bar never wraps into the next line.
+func (s *shared) currentLabelWidth() int {
+	if s.terminalWidth == nil {
+		return s.labelWidth
+	}
+	fixed := fixedWidth
+	if s.wide() {
+		fixed += detailsWidth
+	}
+	return progress.FitLabelWidth(s.labelWidth, s.terminalWidth(), fixed)
+}
+
+// wide reports whether the terminal is wide enough to show the details column.
+// An unknown terminal width is considered wide.
+func (s *shared) wide() bool {
+	if s.terminalWidth == nil {
+		return true
+	}
+	width := s.terminalWidth()
+	return width <= 0 || width >= wideTerminal
 }
 
 // barState is the mutable part rendered by the decorators of a worker bar.
@@ -228,14 +257,15 @@ func (m *mpbProgress) addWorker() *mpbProgress {
 // unknown total, so it never completes on its own and can be reused for all
 // steps of the worker. It is completed by Finish.
 func (m *mpbProgress) newResourceBar() *mpb.Bar {
-	return m.prog.New(0, barStyle(),
+	st := m.shared.styles
+	return m.prog.New(0, barStyle(st),
 		mpb.PrependDecorators(
-			elapsedDecorator(m.state.elapsedDecor),
-			labelDecorator(m.state.iconAndLabel, m.shared, styleLabel),
+			elapsedDecorator(m.state.elapsedDecor, st),
+			labelDecorator(m.state.iconAndLabel, m.shared, st.Label),
 		),
 		mpb.AppendDecorators(
-			countersDecorator(),
-			detailsDecorator(m.state.detailsValue),
+			countersDecorator(st),
+			detailsDecorator(m.state.detailsValue, m.shared),
 		),
 	)
 }
@@ -275,24 +305,27 @@ func (m *mpbProgress) completeResourceBar() {
 }
 
 // barStyle is the common style of all bars.
-func barStyle() mpb.BarFillerBuilder {
+func barStyle(st progress.Styles) mpb.BarFillerBuilder {
+	filler := lipgloss.NewStyle().Foreground(st.Primary)
+	padding := lipgloss.NewStyle().Foreground(st.Empty)
 	return mpb.BarStyle().
 		Lbound("").Rbound("").
-		Filler("━").FillerMeta(render(styleFiller)).
-		Tip("━").TipMeta(render(styleFiller)).
-		Padding("─").PaddingMeta(render(stylePadding))
+		Filler("━").FillerMeta(render(filler)).
+		Tip("━").TipMeta(render(filler)).
+		Padding("─").PaddingMeta(render(padding))
 }
 
 func newMpbMainBar(prog *mpb.Progress, size int, sh *shared) *mpb.Bar {
 	elapsed := decor.NewElapsed(decor.ET_STYLE_GO, time.Now())
-	return prog.New(int64(size), barStyle(),
+	st := sh.styles
+	return prog.New(int64(size), barStyle(st),
 		mpb.PrependDecorators(
-			elapsedDecorator(func() decor.Decorator { return elapsed }),
-			labelDecorator(func() (string, string) { return iconMain, mainBarTitle }, sh, styleMain),
+			elapsedDecorator(func() decor.Decorator { return elapsed }, st),
+			labelDecorator(func() (string, string) { return iconMain, progress.MainTitle }, sh, st.Main),
 		),
 		mpb.AppendDecorators(
-			countersDecorator(),
-			detailsDecorator(func() string { return "" }),
+			countersDecorator(st),
+			detailsDecorator(func() string { return "" }, sh),
 		),
 	)
 }
@@ -345,14 +378,14 @@ func (m *mpbProgress) fillResourceBar() {
 }
 
 // elapsedDecorator renders the elapsed time in a fixed width column.
-func elapsedDecorator(get func() decor.Decorator) decor.Decorator {
+func elapsedDecorator(get func() decor.Decorator, st progress.Styles) decor.Decorator {
 	return decor.Meta(decor.Any(func(s decor.Statistics) string {
 		el := ""
 		if elapsed := get(); elapsed != nil {
 			el, _ = elapsed.Decor(s)
 		}
 		return fmt.Sprintf("%7s ", strings.TrimSpace(el))
-	}), render(styleDetails))
+	}), render(st.Details))
 }
 
 // labelDecorator renders the icon and the label in aligned columns.
@@ -363,27 +396,31 @@ func labelDecorator(get func() (string, string), sh *shared, style lipgloss.Styl
 			// the icons are emoji occupying two cells
 			icon = "  "
 		}
-		return icon + " " + padTo(value, sh.labelWidth) + " "
+		return icon + " " + progress.Fit(value, sh.currentLabelWidth()) + " "
 	}), render(style))
 }
 
 // countersDecorator renders the percentage and the current / total values in fixed width
 // columns, so all bars have the same width.
-func countersDecorator() decor.Decorator {
+func countersDecorator(st progress.Styles) decor.Decorator {
 	return decor.Meta(decor.Any(func(s decor.Statistics) string {
 		cur, _ := decor.CurrentNoUnit("").Decor(s)
 		total, _ := decor.TotalNoUnit("").Decor(s)
 		percent, _ := decor.Percentage().Decor(s)
 		values := fmt.Sprintf("%s/%s", strings.TrimSpace(cur), strings.TrimSpace(total))
 		return fmt.Sprintf("  %5s  %11s", strings.TrimSpace(percent), values)
-	}), render(styleDetails))
+	}), render(st.Details))
 }
 
-// detailsDecorator renders the trailing details in a fixed width column.
-func detailsDecorator(get func() string) decor.Decorator {
+// detailsDecorator renders the trailing details in a fixed width column. On narrow
+// terminals the column is omitted in favor of the label and the bar.
+func detailsDecorator(get func() string, sh *shared) decor.Decorator {
 	return decor.Meta(decor.Any(func(decor.Statistics) string {
-		return fmt.Sprintf("  %-9s", get())
-	}), render(styleDetails))
+		if !sh.wide() {
+			return ""
+		}
+		return fmt.Sprintf("  %-*s", detailsWidth-2, get())
+	}), render(sh.styles.Details))
 }
 
 // pageDetails describes the current page of a step.
@@ -399,11 +436,6 @@ func render(style lipgloss.Style) func(string) string {
 	return func(s string) string {
 		return style.Render(s)
 	}
-}
-
-// padTo pads the given value to the given display width.
-func padTo(value string, width int) string {
-	return value + strings.Repeat(" ", max(width-runewidth.StringWidth(value), 0))
 }
 
 func (m *mpbProgress) IncrementMainBar() {
@@ -440,4 +472,8 @@ func (m *mpbProgress) IncrementResourceBarBy(_, inc int) {
 
 	bar.IncrBy(inc)
 	m.shared.refresh.touch()
+}
+
+// AddError is not shown by the bars, the errors are listed after the export.
+func (*mpbProgress) AddError() {
 }

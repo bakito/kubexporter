@@ -2,6 +2,7 @@ package log
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -14,6 +15,14 @@ const (
 	// Check a green check tick.
 	Check = ColorGreen + "✓" + ColorReset
 )
+
+// check returns the check tick, which is not colored if NO_COLOR is set.
+func check() string {
+	if v, ok := os.LookupEnv("NO_COLOR"); ok && v != "" {
+		return "✓"
+	}
+	return Check
+}
 
 var nonASCII = regexp.MustCompile("[[:^ascii:]]")
 
@@ -59,5 +68,5 @@ func (l *log) Printf(format string, a ...any) {
 
 // Checkf print a check message.
 func (l *log) Checkf(format string, a ...any) {
-	l.Printf(fmt.Sprintf("  %s %s", Check, format), a...)
+	l.Printf(fmt.Sprintf("  %s %s", check(), format), a...)
 }

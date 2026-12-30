@@ -21,7 +21,7 @@ func TestNewProgress_QuietIsAlwaysNop(t *testing.T) {
 			config.Quiet = true
 			config.Progress = p
 
-			prog := newProgress(config, []*types.GroupResource{})
+			prog := newProgress(t.Context(), config, []*types.GroupResource{}, func() {})
 			if fmt.Sprintf("%T", prog) != fmt.Sprintf("%T", nop.NewProgress()) {
 				t.Errorf("expected nop progress in quiet mode for %q, but got %T", p, prog)
 			}

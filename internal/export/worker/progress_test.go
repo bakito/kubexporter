@@ -44,6 +44,9 @@ func (c *countingProgress) NewExportBar(step progress.Step) {
 func (*countingProgress) IncrementMainBar() {
 }
 
+func (*countingProgress) AddError() {
+}
+
 func (c *countingProgress) IncrementResourceBarBy(_, inc int) {
 	c.increment += inc
 }

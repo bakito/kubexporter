@@ -11,6 +11,8 @@ type Progress interface {
 	Finish()
 
 	IncrementMainBar()
+	// AddError is called for every kind an error occurred for.
+	AddError()
 	IncrementResourceBarBy(id, inc int)
 }
 
@@ -21,3 +23,6 @@ type Step struct {
 	CurrentPage int
 	Total       int
 }
+
+// Canceler cancels the running export.
+type Canceler func()

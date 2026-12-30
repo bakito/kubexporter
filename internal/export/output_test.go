@@ -316,3 +316,60 @@ func TestPrintHeading_without_icon(t *testing.T) {
 		t.Errorf("expected em-dash rule, but got:\n%s", out)
 	}
 }
+
+func TestPrintStatsHeading(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(e *exporter)
+		want  string
+	}{
+		{"success", func(*exporter) {}, "Result"},
+		{"errors", func(e *exporter) { e.stats.Errors = 2 }, "Completed with errors"},
+		{"failed", func(e *exporter) { e.failed = os.ErrNotExist }, "Failed"},
+		{"canceled", func(e *exporter) { e.canceled = true; e.failed = os.ErrNotExist }, "Canceled"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := testExporter(t, types.ProgressSimple)
+			tt.setup(e)
+			out := captureStdout(t, e.printStats)
+			if !strings.Contains(out, "\n"+tt.want+"\n") {
+				t.Errorf("expected heading %q, but got:\n%s", tt.want, out)
+			}
+		})
+	}
+}
+
+func TestPrintErrors(t *testing.T) {
+	e := testExporter(t, types.ProgressSimple)
+	e.discoveryErrors = []resourceError{
+		{name: "metrics.k8s.io/v1beta1", err: "the server is currently unable\nto handle the request"},
+	}
+	resources := []*types.GroupResource{
+		{APIResource: metav1.APIResource{Kind: "Pod"}},
+		{APIGroup: "apps", APIResource: metav1.APIResource{Kind: "Deployment"}, Error: "Forbidden"},
+		{APIResource: metav1.APIResource{Kind: "Secret"}, Error: worker.Canceled},
+	}
+
+	out := captureStdout(t, func() { e.printErrors(resources) })
+
+	for _, want := range []string{
+		"Errors",
+		"metrics.k8s.io/v1beta1  the server is currently unable to handle the request",
+		"apps.Deployment         Forbidden",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected the errors to contain %q, but got:\n%s", want, out)
+		}
+	}
+	for _, unwanted := range []string{"Pod", "Secret"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("expected %q not to be listed, but got:\n%s", unwanted, out)
+		}
+	}
+
+	e.discoveryErrors = nil
+	if out := captureStdout(t, func() { e.printErrors(resources[:1]) }); out != "" {
+		t.Errorf("expected no output without errors, but got:\n%s", out)
+	}
+}

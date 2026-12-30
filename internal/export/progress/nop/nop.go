@@ -39,3 +39,6 @@ func (*nilProgress) IncrementMainBar() {
 
 func (*nilProgress) IncrementResourceBarBy(_, _ int) {
 }
+
+func (*nilProgress) AddError() {
+}

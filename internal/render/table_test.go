@@ -32,11 +32,11 @@ func TestAppend_rows(t *testing.T) {
 	if len(tbl.rows) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(tbl.rows))
 	}
-	if tbl.rows[0][0] != "pod1" {
-		t.Errorf("expected pod1, got %s", tbl.rows[0][0])
+	if tbl.rows[0].cols[0] != "pod1" {
+		t.Errorf("expected pod1, got %s", tbl.rows[0].cols[0])
 	}
-	if tbl.rows[1][1] != "kube-system" {
-		t.Errorf("expected kube-system, got %s", tbl.rows[1][1])
+	if tbl.rows[1].cols[1] != "kube-system" {
+		t.Errorf("expected kube-system, got %s", tbl.rows[1].cols[1])
 	}
 }
 
@@ -121,5 +121,30 @@ func TestRender_rows_without_header(t *testing.T) {
 	output := buf.String()
 	if !strings.Contains(output, "pod1") {
 		t.Error("expected output to contain pod1")
+	}
+}
+
+func TestRender_right_aligned_columns_and_footer_rule(t *testing.T) {
+	var buf bytes.Buffer
+	tbl := TableTo(&buf)
+	tbl.Header("Kind", "Count")
+	tbl.Append("Pod", "5")
+	tbl.AppendStyled(func(s string) string { return "<" + s + ">" }, "Deployment", "123")
+	tbl.Footer("TOTAL", "128")
+	tbl.AlignRight(1)
+	tbl.FooterRule("-")
+	tbl.FooterStyle(func(s string) string { return "[" + s + "]" })
+
+	if err := tbl.Render(); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "KIND        COUNT\n" +
+		"Pod             5\n" +
+		"<Deployment    123>\n" +
+		"-----------------\n" +
+		"[TOTAL         128]\n"
+	if buf.String() != want {
+		t.Errorf("unexpected table:\n%s\nwant:\n%s", buf.String(), want)
 	}
 }
