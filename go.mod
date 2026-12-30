@@ -35,7 +35,7 @@ require (
 	k8s.io/cli-runtime v0.38.0
 	k8s.io/client-go v0.38.0
 	k8s.io/klog/v2 v2.140.0
-	k8s.io/kubectl v0.37.4
+	k8s.io/kubectl v0.38.0
 )
 
 require (
