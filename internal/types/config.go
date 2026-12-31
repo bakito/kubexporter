@@ -27,6 +27,11 @@ import (
 )
 
 const (
+	// EnvConfig is the environment variable for the path of the config file.
+	EnvConfig = "KUBEXPORTER_CONFIG"
+	// EnvProgress is the environment variable for the progress mode.
+	EnvProgress = "KUBEXPORTER_PROGRESS"
+
 	// DefaultFileNameTemplate default file name template.
 	DefaultFileNameTemplate = `{{default "_cluster_" .Namespace}}/{{if .Group}}{{printf "%s." .Group }}{{end}}{{.Kind}}.{{.Name}}.{{.Extension}}`
 	// DefaultListFileNameTemplate default list file name template.
@@ -171,7 +176,7 @@ type Config struct {
 	Target                  string             `docs:"The target directory"                                                   docs-cli:"target"                    json:"target"                  yaml:"target"`
 	ClearTarget             bool               `docs:"Clear the target directory before exporting"                            docs-cli:"clear-target"              json:"clearTarget"             yaml:"clearTarget"`
 	Summary                 bool               `docs:"If enabled, a summary is printed"                                       docs-cli:"summary"                   json:"summary"                 yaml:"summary"`
-	Progress                Progress           `docs:"Progress mode bar|tui|simple|none"                                      docs-cli:"progress"                  json:"progress"                yaml:"progress"`
+	Progress                Progress           `docs:"Progress mode bar|tui|simple|none (env KUBEXPORTER_PROGRESS)"           docs-cli:"progress"                  json:"progress"                yaml:"progress"`
 	Namespace               *string            `docs:"A single namespace (default all)"                                       docs-cli:"namespace"                 json:"namespace,omitempty"     yaml:"namespace,omitempty"`
 	Namespaces              []string           `docs:"Multiple namespaces (joined with namespace, if both are set)"           json:"namespaces,omitempty"          yaml:"namespaces,omitempty"`
 	IncludeClusterResources bool               `docs:"Export cluster-scoped resources too, when a namespace filter is active" docs-cli:"include-cluster-resources" json:"includeClusterResources" yaml:"includeClusterResources"`

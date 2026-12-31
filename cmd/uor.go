@@ -3,6 +3,7 @@ package cmd
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/bakito/kubexporter/internal/types"
 	"github.com/bakito/kubexporter/internal/uor"
 )
 
@@ -25,5 +26,5 @@ func init() {
 	rootCmd.AddCommand(updateOwnerReferences)
 	configFlags.AddFlags(updateOwnerReferences.Flags())
 	printFlags.AddFlags(updateOwnerReferences)
-	updateOwnerReferences.PersistentFlags().StringVar(&cfgFile, "config", "", "config file")
+	updateOwnerReferences.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (env "+types.EnvConfig+")")
 }

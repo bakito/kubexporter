@@ -619,7 +619,7 @@ func (m *model) footer() string {
 // excludeHelp describes the key excluding a kind.
 func (m *model) excludeHelp() string {
 	if m.info.Excluder == nil {
-		return "exclude the kind in the config file (needs a config file: --config)"
+		return "exclude the kind in the config file (needs a config file: --config or " + types.EnvConfig + ")"
 	}
 	return "exclude the kind in the config file from the next export on / include it again"
 }

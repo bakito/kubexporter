@@ -430,7 +430,7 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 // export being shown is not changed.
 func (m *model) toggleExclude() tea.Cmd {
 	if m.info.Excluder == nil {
-		m.notice, m.noticeErr = "kinds can only be excluded if a config file is used (--config)", true
+		m.notice, m.noticeErr = "kinds can only be excluded if a config file is used (--config or "+types.EnvConfig+")", true
 		return nil
 	}
 	k := m.selected()
