@@ -189,6 +189,3 @@ formatters:
       max-len: 128
       tab-len: 4
       reformat-tags: false
-  exclusions:
-    paths:
-      - node_modules
