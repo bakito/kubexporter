@@ -190,6 +190,14 @@ func readConfig(
 
 	config.Encrypted.KindFields = config.Masked.KindFields.Diff(config.Encrypted.KindFields)
 
+	deprecatedProgress := config.Progress == types.ProgressBarBubbles
+	if err := config.Validate(); err != nil {
+		return nil, err
+	}
+	if deprecatedProgress && !config.Quiet {
+		fmt.Fprintf(os.Stderr, "progress mode %q is deprecated, use %q\n", types.ProgressBarBubbles, types.ProgressBar)
+	}
+
 	correctProgressForNonTerminalRun(config)
 
 	return config, nil
@@ -200,6 +208,7 @@ func correctProgressForNonTerminalRun(config *types.Config) {
 		config.Progress = types.ProgressNone
 		return
 	}
+	// all other modes (bar, tui) need a terminal
 	if config.Progress != types.ProgressNone &&
 		config.Progress != types.ProgressSimple &&
 		!isatty.IsTerminal(os.Stdout.Fd()) &&
@@ -212,7 +221,7 @@ func correctProgressForNonTerminalRun(config *types.Config) {
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
 	if err := run(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, err)
 		if errors.Is(err, context.Canceled) {
 			os.Exit(exitCodeCanceled)
 		}

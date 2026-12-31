@@ -75,47 +75,47 @@ Available Commands:
   update-owner-references Update owner references of an export against the current cluster
 
 Flags:
-  -a, --archive                        Create a tar.gz archive
-      --as string                      Username to impersonate for the operation. User could be a regular user or a service account in a namespace.
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation.
-      --as-user-extra stringArray      User extras to impersonate for the operation, this flag can be repeated to specify multiple values for the same key.
-      --certificate-authority string   Path to a cert file for the certificate authority
-  -c, --clear-target                   Clear the target directory before exporting
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --config string                  config file
-      --context string                 The name of the kubeconfig context to use
-      --created-within duration        The max allowed age duration for the resources
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-  -d, --exclude-defaults               If enabled, default excludes will be applied. [apps.ControllerRevision, apps.ReplicaSet, batch.Job, Pod, ReplicationController, discovery.k8s.io.EndpointSlice, Endpoints, Event, events.k8s.io.Event, coordination.k8s.io.Lease, metrics.k8s.io.NodeMetrics, metrics.k8s.io.PodMetrics, ComponentStatus, Secret, LocalSubjectAccessReview, SelfSubjectAccessReview, SelfSubjectRulesReview, SubjectAccessReview, TokenReview, Binding]
-  -e, --exclude-kinds strings          List all kinds to be excluded
-  -h, --help                           help for kubexporter
-      --include-cluster-resources      Export cluster-scoped resources too, when a namespace filter is active
-  -i, --include-kinds strings          List all kinds to be included
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kubeconfig string              Path to the kubeconfig file to use for CLI requests.
-  -l, --lists                          Export as lists instead of individual files
-  -n, --namespace strings              A single namespace (default all)
-      --openreports                    OpenReports is enabled
-      --otlp-metrics                   OTLP Metrics are enabled
-  -o, --output string                  Output format. One of: (json, yaml, kyaml). (default "yaml")
-  -p, --progress string                Progress mode bar|bubbles|simple|none (default "bar")
-      --proxy-url string               Proxy URL to use for requests to the API server
-  -q, --quiet                          Output is prevented
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -s, --server string                  The address and port of the Kubernetes API server
-      --show-managed-fields            If true, keep the managedFields when printing objects in JSON or YAML format.
-      --size                           Print the size of the exported files
-      --summary                        If enabled, a summary is printed
-  -t, --target string                  The target directory (default "exports")
-      --tls-server-name string         Server name to use for server certificate validation. If it is not provided, the hostname used to contact the server is used
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-  -v, --verbose                        Errors during export are listed in summary
-      --version                        version for kubexporter
-  -w, --worker int                     The number of parallel worker (default 1)
+  -a, --archive[=true|false]                     Create a tar.gz archive
+      --as string                                Username to impersonate for the operation. User could be a regular user or a service account in a namespace.
+      --as-group stringArray                     Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                            UID to impersonate for the operation.
+      --as-user-extra stringArray                User extras to impersonate for the operation, this flag can be repeated to specify multiple values for the same key.
+      --certificate-authority string             Path to a cert file for the certificate authority
+  -c, --clear-target[=true|false]                Clear the target directory before exporting
+      --client-certificate string                Path to a client certificate file for TLS
+      --client-key string                        Path to a client key file for TLS
+      --cluster string                           The name of the kubeconfig cluster to use
+      --config string                            config file
+      --context string                           The name of the kubeconfig context to use
+      --created-within duration                  The max allowed age duration for the resources
+      --disable-compression[=true|false]         If true, opt-out of response compression for all requests to the server
+  -d, --exclude-defaults[=true|false]            If enabled, default excludes will be applied. [apps.ControllerRevision, apps.ReplicaSet, batch.Job, Pod, ReplicationController, discovery.k8s.io.EndpointSlice, Endpoints, Event, events.k8s.io.Event, coordination.k8s.io.Lease, metrics.k8s.io.NodeMetrics, metrics.k8s.io.PodMetrics, ComponentStatus, Secret, LocalSubjectAccessReview, SelfSubjectAccessReview, SelfSubjectRulesReview, SubjectAccessReview, TokenReview, Binding]
+  -e, --exclude-kinds strings                    List all kinds to be excluded
+  -h, --help[=true|false]                        help for kubexporter
+      --include-cluster-resources[=true|false]   Export cluster-scoped resources too, when a namespace filter is active
+  -i, --include-kinds strings                    List all kinds to be included
+      --insecure-skip-tls-verify[=true|false]    If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kubeconfig string                        Path to the kubeconfig file to use for CLI requests.
+  -l, --lists[=true|false]                       Export as lists instead of individual files
+  -n, --namespace strings                        A single namespace (default all)
+      --openreports[=true|false]                 OpenReports is enabled
+      --otlp-metrics[=true|false]                OTLP Metrics are enabled
+  -o, --output string                            Output format. One of: (json, yaml, kyaml). (default "yaml")
+  -p, --progress string                          Progress mode bar|tui|simple|none (default "bar")
+      --proxy-url string                         Proxy URL to use for requests to the API server
+  -q, --quiet[=true|false]                       Output is prevented
+      --request-timeout string                   The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -s, --server string                            The address and port of the Kubernetes API server
+      --show-managed-fields[=true|false]         If true, keep the managedFields when printing objects in JSON or YAML format.
+      --size[=true|false]                        Print the size of the exported files
+      --summary[=true|false]                     If enabled, a summary is printed
+  -t, --target string                            The target directory (default "exports")
+      --tls-server-name string                   Server name to use for server certificate validation. If it is not provided, the hostname used to contact the server is used
+      --token string                             Bearer token for authentication to the API server
+      --user string                              The name of the kubeconfig user to use
+  -v, --verbose[=true|false]                     Errors during export are listed in summary
+      --version[=true|false]                     version for kubexporter
+  -w, --worker int                               The number of parallel worker (default 1)
 
 Use "kubexporter [command] --help" for more information about a command.
 ```
@@ -123,13 +123,45 @@ Use "kubexporter [command] --help" for more information about a command.
 
 ### Progress Options
 
-| bar | bubbles |
+| mode | description |
 |---|---|
-| ![bar](docs/vhs/progress-bar.gif) | ![bubbles](docs/vhs/progress-bubbles.gif) |
+| `bar` | progress bars: one for all kinds and one for each worker (default) |
+| `tui` | full screen view of the export: workers, all kinds with their state and the result of each kind |
+| `simple` | one line for each exported kind, also used when the output is not a terminal |
+| `none` | no progress |
+
+| bar | tui |
+|---|---|
+| ![bar](docs/vhs/progress-bar.gif) | ![tui](docs/vhs/progress-tui.gif) |
 
 | simple | none |
 |---|---|
 | ![simple](docs/vhs/progress-simple.gif) | ![none](docs/vhs/progress-none.gif) |
+
+- `bar` and `tui` need a terminal; without one, `simple` is used automatically.
+- The former mode `bubbles` is deprecated: it is the same as `bar` and still accepted.
+- An export is canceled with `Ctrl+C` (in `bar` mode also with `q` or `Esc`); the process exits with code `130`.
+- On narrow terminals long kind names are truncated, so the progress never wraps.
+- Colors are adapted to the capabilities of the terminal and are disabled if `NO_COLOR` is set.
+- Kinds that could not be exported are listed in an `Errors` section after the export; the exit code stays `0`.
+
+#### The `tui` mode
+
+The view stays open when the export is done, so the result of every kind can be inspected.
+Archive, uploads and metrics are processed right after the export, their output is shown in the
+`Details` pane. When the view is closed, the usual output (summary, errors and result) is printed.
+
+| key | action |
+|---|---|
+| `↑`/`↓`, `j`/`k` | move the selection |
+| `PgUp`/`PgDn`, `g`/`G` | move a page, first / last kind |
+| `/` | filter by group or kind (`Enter` apply, `Esc` clear) |
+| `s` | change the order: kind, state, instances, size, duration |
+| `e` | show only kinds with errors |
+| `f` | follow the kinds being exported |
+| `?` | help |
+| `q` | cancel the export (asks for confirmation); close the view when the export is done |
+| `Ctrl+C` | cancel the export immediately |
 
 ## Configuration
 
@@ -200,7 +232,7 @@ target:
 clearTarget:
 # If enabled, a summary is printed (bool)
 summary:
-# Progress mode bar|bubbles|simple|none (string)
+# Progress mode bar|tui|simple|none (string)
 progress:
 # A single namespace (default all) (string)
 namespace:
@@ -250,6 +282,8 @@ openReports:
   enabled:
   # Target namespace for Report (string)
   namespace:
+  # Custom annotations for the Report (map[string:string])
+  annotations:
 # Output is prevented (bool)
 quiet:
 # Errors during export are listed in summary (bool)

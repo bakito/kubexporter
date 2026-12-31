@@ -154,7 +154,7 @@ func SendOpenReports(
 	stats := p.Stats()
 	l := p.Logger()
 
-	l.Printf("\n    Creating OpenReports Report...\n")
+	l.Printf("  Creating OpenReports Report ...\n")
 
 	client := p.OpenReportsClient()
 	target := p.Config().Target
@@ -196,7 +196,7 @@ func SendOpenReports(
 	if updated {
 		action = "updated"
 	}
-	l.Printf("    OpenReports Report %s: %s\n", action, name)
+	l.Printf("  OpenReports Report %s: %s\n", action, name)
 	return nil
 }
 
@@ -478,7 +478,7 @@ func cronJobOwnerReference(
 	podGVR := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "pods"}
 	pod, err := client.Resource(podGVR).Namespace(podNS).Get(ctx, podName, metav1.GetOptions{})
 	if err != nil {
-		l.Printf("    Could not get pod %q: %v\n", podName, err)
+		l.Printf("  Could not get pod %q: %v\n", podName, err)
 		return nil
 	}
 
@@ -498,7 +498,7 @@ func cronJobOwnerReference(
 	jobGVR := schema.GroupVersionResource{Group: "batch", Version: "v1", Resource: "jobs"}
 	job, err := client.Resource(jobGVR).Namespace(podNS).Get(ctx, jobOwner.Name, metav1.GetOptions{})
 	if err != nil {
-		l.Printf("    Could not get job %q: %v\n", jobOwner.Name, err)
+		l.Printf("  Could not get job %q: %v\n", jobOwner.Name, err)
 		return nil
 	}
 
@@ -513,7 +513,7 @@ func cronJobOwnerReference(
 				BlockOwnerDeletion: ref.BlockOwnerDeletion,
 				Controller:         ref.Controller,
 			}
-			l.Printf("    Found CronJob owner reference: %s\n", ref.Name)
+			l.Printf("  Found CronJob owner reference: %s\n", ref.Name)
 			return &cronJobOwnerResult{
 				ownerRef: &ownerRef,
 				podNS:    podNS,

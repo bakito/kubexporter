@@ -158,8 +158,17 @@ func TestRunExport_canceled_context(t *testing.T) {
 		{APIGroup: "apps", APIVersion: "v1"},
 	}
 
-	_, err := RunExport(ctx, workers, resources)
-	if err == nil {
-		t.Error("expected context canceled error, got nil")
+	st, err := RunExport(ctx, workers, resources)
+	if err != nil {
+		t.Errorf("expected no error, the cancellation is reported by the context, got %v", err)
+	}
+	if st == nil || st.Kinds != 1 {
+		t.Errorf("expected the stats of the workers to be kept, got %+v", st)
+	}
+	if !worker.stopped {
+		t.Error("expected worker to be stopped")
+	}
+	if resources[0].Error != canceled {
+		t.Errorf("expected the resource to be marked as canceled, got %q", resources[0].Error)
 	}
 }

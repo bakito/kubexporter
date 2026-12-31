@@ -3,11 +3,13 @@ package export
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dustin/go-humanize"
@@ -15,14 +17,16 @@ import (
 	openreportsversioned "github.com/openreports/reports-api/pkg/client/clientset/versioned"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 
 	"github.com/bakito/kubexporter/internal/client"
 	"github.com/bakito/kubexporter/internal/export/metrics"
 	"github.com/bakito/kubexporter/internal/export/progress"
-	"github.com/bakito/kubexporter/internal/export/progress/bubbles"
-	"github.com/bakito/kubexporter/internal/export/progress/mpb"
+	"github.com/bakito/kubexporter/internal/export/progress/bar"
 	"github.com/bakito/kubexporter/internal/export/progress/nop"
+	"github.com/bakito/kubexporter/internal/export/progress/simple"
+	"github.com/bakito/kubexporter/internal/export/progress/tui"
 	"github.com/bakito/kubexporter/internal/export/worker"
 	"github.com/bakito/kubexporter/internal/log"
 	"github.com/bakito/kubexporter/internal/render"
@@ -35,6 +39,9 @@ const enabled = "enabled"
 
 // indent is the indentation of all content printed below a heading.
 const indent = "  "
+
+// minErrorWidth is the smallest width an error message is truncated to.
+const minErrorWidth = 20
 
 // NewExporter create a new exporter.
 func NewExporter(config *types.Config) (Exporter, error) {
@@ -52,15 +59,23 @@ func NewExporter(config *types.Config) (Exporter, error) {
 }
 
 // newProgress creates the progress for the configured mode; quiet mode never shows any progress.
-func newProgress(config *types.Config, resources []*types.GroupResource) progress.Progress {
+func newProgress(
+	ctx context.Context,
+	config *types.Config,
+	resources []*types.GroupResource,
+	cancel progress.Canceler,
+	info tui.Info,
+) progress.Progress {
 	if config.Quiet {
 		return nop.NewProgress()
 	}
 	switch config.Progress {
 	case types.ProgressBar:
-		return mpb.NewProgress(resources)
-	case types.ProgressBarBubbles:
-		return bubbles.NewProgress(resources)
+		return bar.NewProgress(ctx, resources, cancel)
+	case types.ProgressTUI:
+		return tui.NewProgress(ctx, resources, info, cancel)
+	case types.ProgressSimple:
+		return simple.NewProgress(config.Logger(), resources)
 	default:
 		return nop.NewProgress()
 	}
@@ -79,14 +94,34 @@ type exporter struct {
 	archive         string
 	deletedArchives []string
 	canceled        bool
+	// failed is the error the export failed with.
+	failed error
+	// duration is the duration of the export, if it differs from the time since its start:
+	// an interactive progress view stays open after the work is done.
+	duration time.Duration
+	// discoveryErrors are the API groups that could not be discovered.
+	discoveryErrors []resourceError
 	ac              *client.APIClient
 }
 
-func (e *exporter) Export(ctx context.Context) error {
+// resourceError is an error that occurred for a kind or an API group.
+type resourceError struct {
+	name string
+	err  string
+}
+
+func (e *exporter) Export(ctx context.Context) (err error) {
 	e.start = time.Now()
 
+	// the export can also be canceled from within the progress view
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var resources []*types.GroupResource
 	defer func() {
 		e.canceled = ctx.Err() != nil
+		e.failed = err
+		e.printErrors(resources)
 		e.printStats()
 	}()
 	if e.config.ClearTarget {
@@ -97,7 +132,7 @@ func (e *exporter) Export(ctx context.Context) error {
 
 	e.writeIntro()
 
-	resources, err := e.listResources()
+	resources, err = e.listResources()
 	if err != nil {
 		return err
 	}
@@ -115,13 +150,189 @@ func (e *exporter) Export(ctx context.Context) error {
 		return strings.Compare(a.APIResource.Kind, b.APIResource.Kind)
 	})
 
-	prog := newProgress(e.config, resources)
-
+	prog := newProgress(ctx, e.config, resources, progress.Canceler(cancel), e.viewInfo())
 	var workers []worker.Worker
 	for i := range e.config.Worker {
 		workers = append(workers, worker.New(ctx, i, e.config, e.ac, prog))
 	}
 
+	if view, ok := prog.(progress.Interactive); ok {
+		return e.exportInteractive(ctx, cancel, view, workers, resources)
+	}
+
+	if err := e.runExport(ctx, cancel, prog, workers, resources); err != nil {
+		return err
+	}
+	return e.finishExport(ctx, resources)
+}
+
+// viewInfo describes the export for the header of the full screen progress view.
+func (e *exporter) viewInfo() tui.Info {
+	info := tui.Info{Version: version.Version, PageSize: e.config.QueryPageSize}
+	// the entries identifying what is exported from where to where
+	for _, en := range e.introEntries() {
+		switch en.label {
+		case "cluster", "context", "namespaces", "target":
+			if en.value != "" {
+				info.Fields = append(info.Fields, tui.Field{Label: en.label, Value: en.value})
+			}
+		}
+	}
+	return info
+}
+
+// finishExport does everything following the export itself: the summary and the post processing.
+func (e *exporter) finishExport(ctx context.Context, resources []*types.GroupResource) error {
+	if ctx.Err() != nil {
+		// the export was canceled, skip all post processing
+		// the same error for every way of canceling: a signal or a key in the progress view
+		return fmt.Errorf("export canceled: %w", ctx.Err())
+	}
+
+	if e.config.Summary {
+		if err := e.printSummary(resources); err != nil {
+			return err
+		}
+	}
+
+	return e.postProcess(ctx, resources)
+}
+
+// exportInteractive runs the export with a progress view that stays open until it is closed
+// by the user. Everything printed after the export is shown within the view and is printed
+// to the terminal as soon as the view is closed.
+func (e *exporter) exportInteractive(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	view progress.Interactive,
+	workers []worker.Worker,
+	resources []*types.GroupResource,
+) error {
+	out := &viewOutput{view: view}
+	restore := e.l.Redirect(out)
+	defer restore()
+	// print everything collected while the view was open, if not already done
+	defer out.release()
+
+	// the view also has to know when the export is canceled
+	stopProgress := context.AfterFunc(ctx, view.Finish)
+	defer stopProgress()
+
+	var exportErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() {
+			// the time the view stays open is not part of the export
+			e.duration = time.Since(e.start)
+			view.Done(exportErr)
+		}()
+		s, err := worker.RunExport(ctx, workers, resources)
+		e.stats.Add(s)
+		view.Finish()
+		if err != nil {
+			exportErr = err
+			return
+		}
+		// the summary is printed when the view is closed, the view itself shows all kinds
+		out.forward(false)
+		defer out.forward(true)
+		exportErr = e.finishExportForwarding(ctx, resources, out)
+	}()
+
+	if err := view.Run(); err != nil {
+		// without the progress view the export is not continued
+		cancel()
+		out.release()
+		<-done
+		return err
+	}
+	// the view is closed, all further output goes to the terminal
+	out.release()
+	<-done
+	return exportErr
+}
+
+// finishExportForwarding is finishExport, showing the output of the post processing within the view.
+func (e *exporter) finishExportForwarding(ctx context.Context, resources []*types.GroupResource, out *viewOutput) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("export canceled: %w", ctx.Err())
+	}
+	if e.config.Summary {
+		if err := e.printSummary(resources); err != nil {
+			return err
+		}
+	}
+	out.forward(true)
+	return e.postProcess(ctx, resources)
+}
+
+// viewOutput collects the output printed while an interactive progress view is open.
+// The lines are shown within the view and are printed to the terminal when the view is closed.
+type viewOutput struct {
+	mx   sync.Mutex
+	view progress.Interactive
+	// buf holds everything printed while the view is open.
+	buf bytes.Buffer
+	// line is the not yet completed line to be shown in the view.
+	line string
+	// muted is true while the output is not shown within the view.
+	muted bool
+	// released is true as soon as the view is closed: the output is printed directly.
+	released bool
+}
+
+func (o *viewOutput) Write(p []byte) (int, error) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	if o.released {
+		return os.Stdout.Write(p)
+	}
+	o.buf.Write(p)
+	if o.muted {
+		return len(p), nil
+	}
+	o.line += string(p)
+	for {
+		line, rest, found := strings.Cut(o.line, "\n")
+		if !found {
+			break
+		}
+		o.line = rest
+		if line = strings.TrimSpace(line); line != "" {
+			o.view.Log(line)
+		}
+	}
+	return len(p), nil
+}
+
+// forward defines whether the output is shown within the view.
+func (o *viewOutput) forward(enabled bool) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	o.muted = !enabled
+}
+
+// release prints everything collected so far to the terminal; all further output is printed directly.
+func (o *viewOutput) release() {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	if o.released {
+		return
+	}
+	o.released = true
+	_, _ = os.Stdout.Write(o.buf.Bytes())
+	o.buf.Reset()
+}
+
+// runExport exports the resources with the given workers while showing the progress.
+func (e *exporter) runExport(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	prog progress.Progress,
+	workers []worker.Worker,
+	resources []*types.GroupResource,
+) error {
 	var exportErr error
 	var s *worker.Stats
 	var done chan struct{}
@@ -146,64 +357,71 @@ func (e *exporter) Export(ctx context.Context) error {
 	}
 
 	if err := prog.Run(); err != nil {
+		// without the progress ui the export is not continued
+		cancel()
 		return err
 	}
 	if prog.Async() {
 		<-done
 	}
-	if exportErr != nil {
-		return exportErr
-	}
-	if ctx.Err() != nil {
-		// the export was canceled, skip all post processing
-		return fmt.Errorf("export canceled: %w", context.Cause(ctx))
-	}
+	return exportErr
+}
 
-	if e.config.Summary {
-		if err := e.printSummary(resources); err != nil {
-			return err
+// postProcess creates and uploads the archive and publishes the metrics and reports.
+// The single steps do not depend on each other: failing to publish the metrics must
+// not prevent the archive from being created.
+func (e *exporter) postProcess(ctx context.Context, resources []*types.GroupResource) error {
+	var errs []error
+
+	if e.config.Archive {
+		e.l.Printf("\n")
+		if err := e.archiveAndUpload(ctx); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
 	if e.config.Metrics != nil && e.config.Metrics.OTLP.Enabled {
 		if err := metrics.SendOTLP(ctx, e, e.config.Metrics.OTLP, resources); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
 
 	if e.config.OpenReports != nil && e.config.OpenReports.Enabled {
 		if err := SendOpenReports(ctx, e, e.config.OpenReports, resources); err != nil {
-			return err
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (e *exporter) archiveAndUpload(ctx context.Context) error {
+	if err := e.tarGz(); err != nil {
+		return fmt.Errorf("error creating archive: %w", err)
+	}
+	e.l.Checkf("archive created\n")
+
+	if e.config.ArchiveRetentionDays > 0 {
+		if err := e.pruneArchives(); err != nil {
+			return fmt.Errorf("error pruning archives: %w", err)
 		}
 	}
 
-	if e.config.Archive {
-		err = e.tarGz()
-		if err != nil {
-			return err
-		}
-
-		if e.config.ArchiveRetentionDays > 0 {
-			err = e.pruneArchives()
-			if err != nil {
-				return err
-			}
-		}
-
-		if e.config.S3Config != nil {
-			err = e.uploadS3(ctx)
-			if err != nil {
-				return err
-			}
-		}
-		if e.config.GCSConfig != nil {
-			err = e.uploadGCS(ctx)
-			if err != nil {
-				return err
-			}
+	var errs []error
+	if e.config.S3Config != nil {
+		if err := e.uploadS3(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("error uploading archive to S3: %w", err))
+		} else {
+			e.l.Checkf("archive uploaded to S3 bucket %s\n", e.config.S3Config.Bucket)
 		}
 	}
-	return nil
+	if e.config.GCSConfig != nil {
+		if err := e.uploadGCS(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("error uploading archive to GCS: %w", err))
+		} else {
+			e.l.Checkf("archive uploaded to GCS bucket %s\n", e.config.GCSConfig.Bucket)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // entry is a single icon / label / value line of the intro or the final stats.
@@ -343,7 +561,12 @@ func (e *exporter) introArchiveEntries() []entry {
 func (e *exporter) listResources() ([]*types.GroupResource, error) {
 	lists, err := e.ac.DiscoveryClient.ServerPreferredResources()
 	if err != nil {
-		return nil, err
+		// if single API groups (e.g. an unavailable aggregated API) can not be discovered,
+		// the resources of all other groups are returned and can still be exported
+		if !discovery.IsGroupDiscoveryFailedError(err) {
+			return nil, err
+		}
+		e.addDiscoveryErrors(err)
 	}
 
 	var resources []*types.GroupResource
@@ -375,6 +598,24 @@ func (e *exporter) listResources() ([]*types.GroupResource, error) {
 	return resources, nil
 }
 
+// addDiscoveryErrors reports the API groups that could not be discovered.
+func (e *exporter) addDiscoveryErrors(err error) {
+	var failed *discovery.ErrGroupDiscoveryFailed
+	if !errors.As(err, &failed) {
+		return
+	}
+	for gv, gErr := range failed.Groups {
+		e.discoveryErrors = append(e.discoveryErrors, resourceError{name: gv.String(), err: gErr.Error()})
+	}
+	slices.SortFunc(e.discoveryErrors, func(a, b resourceError) int {
+		return strings.Compare(a.name, b.name)
+	})
+	for _, de := range e.discoveryErrors {
+		e.l.Printf("  ! API group %s could not be discovered and is skipped\n", de.name)
+	}
+	e.stats.Errors += len(e.discoveryErrors)
+}
+
 func allowsList(r metav1.APIResource) bool {
 	return slices.Contains(r.Verbs, "list")
 }
@@ -399,13 +640,34 @@ func (e *exporter) printSummary(resources []*types.GroupResource) error {
 	buf := &bytes.Buffer{}
 	table := render.TableTo(buf)
 	table.Header(header...)
+	// all columns after the namespaced flag are numbers or durations, except the error
+	numeric := len(header)
+	if withErrors {
+		numeric--
+	}
+	for col := 4; col < numeric; col++ {
+		table.AlignRight(col)
+	}
+	var errorStyle render.Style
+	if !e.l.Simple() {
+		styles := progress.DefaultStyles()
+		bold := func(line string) string { return styles.Main.Render(line) }
+		table.HeaderStyle(bold)
+		table.FooterStyle(bold)
+		table.FooterRule("─")
+		errorStyle = func(line string) string { return styles.Error.Render(line) }
+	}
 
 	var qd, ed time.Duration
 	var inst, totalInst, pages int
 	var size int64
 
 	for _, r := range resources {
-		table.Append(r.Report(e.config.PrintSize, withErrors, withPages)...)
+		if r.Error != "" && r.Error != worker.Canceled {
+			table.AppendStyled(errorStyle, r.Report(e.config.PrintSize, withErrors, withPages)...)
+		} else {
+			table.Append(r.Report(e.config.PrintSize, withErrors, withPages)...)
+		}
 		qd += r.QueryDuration
 		ed += r.ExportDuration
 		totalInst += r.Instances
@@ -454,10 +716,43 @@ func (e *exporter) printIndented(block string) {
 	}
 }
 
+// printErrors lists the errors of all kinds and API groups that could not be exported.
+func (e *exporter) printErrors(resources []*types.GroupResource) {
+	errs := slices.Clone(e.discoveryErrors)
+	for _, r := range resources {
+		if r.Error != "" && r.Error != worker.Canceled {
+			errs = append(errs, resourceError{name: r.GroupKind(), err: r.Error})
+		}
+	}
+	if len(errs) == 0 {
+		return
+	}
+
+	width := 0
+	for _, re := range errs {
+		width = max(width, runewidth.StringWidth(re.name))
+	}
+	// long error messages are truncated, so every error stays on a single line
+	maxErrWidth := progress.TerminalWidth() - len(indent) - width - 2
+	e.printHeading("❗", "Errors")
+	for _, re := range errs {
+		msg := strings.Join(strings.Fields(re.err), " ")
+		if maxErrWidth >= minErrorWidth && !e.config.Verbose {
+			msg = runewidth.Truncate(msg, maxErrWidth, "...")
+		}
+		e.l.Printf("%s%s  %s\n", indent, progress.Fit(re.name, width), msg)
+	}
+}
+
 func (e *exporter) printStats() {
-	if e.canceled {
+	switch {
+	case e.canceled:
 		e.printHeading("🛑", "Canceled")
-	} else {
+	case e.failed != nil:
+		e.printHeading("❌", "Failed")
+	case e.stats.HasErrors():
+		e.printHeading("❗", "Completed with errors")
+	default:
 		e.printHeading("✅", "Result")
 	}
 	printEntries(e.l, e.statsEntries())
@@ -483,7 +778,11 @@ func (e *exporter) statsEntries() []entry {
 	if e.stats.HasErrors() {
 		entries = append(entries, entry{"❗", "errors", strconv.Itoa(e.stats.Errors)})
 	}
-	return append(entries, entry{"⏳", "duration", types.FormatDuration(time.Since(e.start))})
+	duration := e.duration
+	if duration == 0 {
+		duration = time.Since(e.start)
+	}
+	return append(entries, entry{"⏳", "duration", types.FormatDuration(duration)})
 }
 
 func (e *exporter) purgeTarget() error {
@@ -491,9 +790,11 @@ func (e *exporter) purgeTarget() error {
 		return nil
 	}
 
-	e.l.Printf("Deleting target %q\n", e.config.Target)
-	defer e.l.Checkf("done 🚮\n")
-	return os.RemoveAll(e.config.Target)
+	if err := os.RemoveAll(e.config.Target); err != nil {
+		return err
+	}
+	e.l.Checkf("target %q deleted\n", e.config.Target)
+	return nil
 }
 
 func (e *exporter) Stats() *worker.Stats {

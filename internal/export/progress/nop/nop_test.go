@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/bakito/kubexporter/internal/export/progress"
+	"github.com/bakito/kubexporter/internal/types"
 )
 
 func TestNewProgress(t *testing.T) {
@@ -55,7 +56,7 @@ func TestNilProgress_NewExportBar(_ *testing.T) {
 func TestNilProgress_Reset(_ *testing.T) {
 	p := NewProgress()
 	// Should not panic
-	p.Reset()
+	p.StartKind(types.GroupResource{})
 }
 
 func TestNilProgress_Finish(_ *testing.T) {
@@ -72,10 +73,10 @@ func TestNilProgress_NewWorker(t *testing.T) {
 	}
 }
 
-func TestNilProgress_IncrementMainBar(_ *testing.T) {
+func TestNilProgress_FinishKind(_ *testing.T) {
 	p := NewProgress()
 	// Should not panic
-	p.IncrementMainBar()
+	p.FinishKind(types.GroupResource{})
 }
 
 func TestNilProgress_IncrementResourceBarBy(_ *testing.T) {

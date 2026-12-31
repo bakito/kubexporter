@@ -8,7 +8,7 @@ import (
 	"github.com/bakito/kubexporter/internal/types"
 )
 
-// RunExport run the export wit the given workers.
+// RunExport run the export with the given workers.
 func RunExport(ctx context.Context, workers []Worker, resources []*types.GroupResource) (*Stats, error) {
 	poolSize := len(resources)
 
@@ -19,9 +19,17 @@ func RunExport(ctx context.Context, workers []Worker, resources []*types.GroupRe
 		pool.AddWorker(w.GenerateWork())
 	}
 
-	for _, res := range resources {
+	var delegateErr error
+	for i, res := range resources {
 		if err := pool.Delegate(ctx, res); err != nil {
-			return nil, err
+			// the remaining resources are not exported anymore
+			for _, skipped := range resources[i:] {
+				skipped.Error = canceled
+			}
+			if ctx.Err() == nil {
+				delegateErr = err
+			}
+			break
 		}
 	}
 
@@ -31,5 +39,7 @@ func RunExport(ctx context.Context, workers []Worker, resources []*types.GroupRe
 	for _, w := range workers {
 		st.Add(new(w.Stop()))
 	}
-	return st, nil
+	// the stats are also returned if the export was canceled; the cancellation itself
+	// is reported by the context
+	return st, delegateErr
 }

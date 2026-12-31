@@ -1,10 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.17.5/.schema/devbox.schema.json",
-  "packages": [
-    "vhs@2.0.1",
-    "ffmpeg@9.0.2",
-    "gifsicle@1.96"
-  ],
+  "packages": {
+    "vhs":      "2.0.1",
+    "ffmpeg":   "9.0.2",
+    "gifsicle": "1.96"
+  },
   "shell": {
     "scripts": {
       "docs-gif": [
@@ -12,7 +12,7 @@
         "export PATH=$(pwd)/bin:$PATH",
         "rm -f docs/vhs/*.gif",
         "vhs docs/vhs/progress-bar.tape",
-        "vhs docs/vhs/progress-bubbles.tape",
+        "vhs docs/vhs/progress-tui.tape",
         "vhs docs/vhs/progress-simple.tape",
         "vhs docs/vhs/progress-none.tape",
         "# optimize the gifs the same way https://github.com/apps/imgbot would",

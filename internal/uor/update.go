@@ -19,13 +19,8 @@ import (
 )
 
 func Update(ctx context.Context, config *types.Config) error {
-	err := config.Validate()
-	if err != nil {
-		return err
-	}
-
 	var files []string
-	err = filepath.Walk(config.Target, func(path string, info os.FileInfo, err error) error {
+	err := filepath.Walk(config.Target, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}

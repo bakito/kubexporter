@@ -17,13 +17,13 @@ import (
 const archiveTimestampPattern = "2006-01-02-150405"
 
 func (e *exporter) pruneArchives() error {
-	_, dir, err := e.archiveDirs()
+	dir, err := e.archiveDir()
 	if err != nil {
 		return err
 	}
 
 	pattern := regexp.MustCompile(
-		fmt.Sprintf(`^%s-?.*-\d{4}-\d{2}-\d{2}-\d{6}\.tar\.gz$`, filepath.Base(e.config.Target)),
+		fmt.Sprintf(`^%s-?.*-\d{4}-\d{2}-\d{2}-\d{6}\.tar\.gz$`, regexp.QuoteMeta(filepath.Base(e.config.Target))),
 	)
 
 	deleteOlderThan := e.config.MaxArchiveAge()
@@ -52,45 +52,46 @@ func (e *exporter) pruneArchives() error {
 }
 
 func (e *exporter) tarGz() error {
-	workDir, dir, err := e.archiveDirs()
+	dir, err := e.archiveDir()
 	if err != nil {
 		return err
 	}
 
 	name := filepath.Join(dir, e.archiveName(time.Now()))
-	e.l.Printf("\n    Creating archive ...\n")
-	// set up the output file
+	if err := e.writeArchive(name); err != nil {
+		// do not keep an incomplete archive
+		_ = os.Remove(name)
+		return err
+	}
+	e.archive = name
+	return nil
+}
+
+// writeArchive writes all exported files into the archive with the given name.
+func (e *exporter) writeArchive(name string) (err error) {
 	file, err := os.Create(name)
 	if err != nil {
 		return err
 	}
-	defer closeIgnoreError(file)
-	// set up the gzip writer
 	gw := gzip.NewWriter(file)
-	defer closeIgnoreError(gw)
 	tw := tar.NewWriter(gw)
-	defer closeIgnoreError(tw)
+	defer func() {
+		// the archive is only complete if all writers could be closed, as closing flushes them
+		err = errors.Join(err, tw.Close(), gw.Close(), file.Close())
+	}()
 
-	walker := func(path string, info os.FileInfo, err error) error {
+	// the names within the archive are relative to the parent of the target directory
+	baseDir := filepath.Dir(e.config.Target)
+	ext := "." + e.config.OutputFormat()
+	return filepath.Walk(e.config.Target, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() || filepath.Ext(info.Name()) != "."+e.config.OutputFormat() {
+		if info.IsDir() || filepath.Ext(info.Name()) != ext {
 			return nil
 		}
-		file, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer closeIgnoreError(file)
-
-		if err := addFile(tw, workDir, path); err != nil {
-			return err
-		}
-		return err
-	}
-	e.archive = name
-	return filepath.Walk(e.config.Target, walker)
+		return addFile(tw, baseDir, path)
+	})
 }
 
 func (e *exporter) archiveName(ts time.Time) (name string) {
@@ -113,12 +114,8 @@ func (e *exporter) archiveName(ts time.Time) (name string) {
 	return name
 }
 
-func (e *exporter) archiveDirs() (workDir, dir string, err error) {
-	workDir, err = os.Getwd()
-	if err != nil {
-		return "", "", err
-	}
-
+// archiveDir returns the directory the archives are created in.
+func (e *exporter) archiveDir() (dir string, err error) {
 	dir = e.config.Target
 	if e.config.ArchiveTarget != "" {
 		dir = e.config.ArchiveTarget
@@ -126,39 +123,41 @@ func (e *exporter) archiveDirs() (workDir, dir string, err error) {
 
 	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(dir, os.ModePerm); err != nil {
-			return "", "", err
+			return "", err
 		}
 	}
 
-	return workDir, dir, nil
+	return dir, nil
 }
 
-func addFile(tw *tar.Writer, workDir, path string) error {
-	file, err := os.Open(path)
+// addFile adds the file to the archive, named relative to the given base directory.
+func addFile(tw *tar.Writer, baseDir, path string) error {
+	name, err := filepath.Rel(baseDir, path)
 	if err != nil {
 		return err
 	}
 
-	fPath := filepath.ToSlash(strings.Replace(path, workDir, "", 1))
-
-	defer closeIgnoreError(file)
-	if stat, err := file.Stat(); err == nil {
-		// now let's create the header as needed for this file within the tarball
-		header := new(tar.Header)
-		header.Name = fPath
-		header.Size = stat.Size()
-		header.Mode = int64(stat.Mode())
-		header.ModTime = stat.ModTime()
-		// write the header to the tarball archive
-		if err := tw.WriteHeader(header); err != nil {
-			return err
-		}
-		// copy the file data to the tarball
-		if _, err := io.Copy(tw, file); err != nil {
-			return err
-		}
+	file, err := os.Open(path)
+	if err != nil {
+		return err
 	}
-	return nil
+	defer closeIgnoreError(file)
+
+	stat, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	header := &tar.Header{
+		Name:    filepath.ToSlash(name),
+		Size:    stat.Size(),
+		Mode:    int64(stat.Mode().Perm()),
+		ModTime: stat.ModTime(),
+	}
+	if err := tw.WriteHeader(header); err != nil {
+		return err
+	}
+	_, err = io.Copy(tw, file)
+	return err
 }
 
 func closeIgnoreError(f io.Closer) {

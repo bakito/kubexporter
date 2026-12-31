@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bakito/kubexporter/internal/export/progress"
+	"github.com/bakito/kubexporter/internal/types"
 )
 
 // countingProgress records the increments of the resource bar.
@@ -27,7 +28,7 @@ func (*countingProgress) Run() error {
 	return nil
 }
 
-func (*countingProgress) Reset() {
+func (*countingProgress) StartKind(_ types.GroupResource) {
 }
 
 func (*countingProgress) Finish() {
@@ -41,7 +42,10 @@ func (c *countingProgress) NewExportBar(step progress.Step) {
 	c.increment = 0
 }
 
-func (*countingProgress) IncrementMainBar() {
+func (*countingProgress) FinishKind(_ types.GroupResource) {
+}
+
+func (*countingProgress) AddError() {
 }
 
 func (c *countingProgress) IncrementResourceBarBy(_, inc int) {

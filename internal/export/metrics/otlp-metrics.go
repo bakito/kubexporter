@@ -156,7 +156,7 @@ func newFloat64Gauge(meter otelmetric.Meter, m metricDef) (otelmetric.Float64Gau
 
 // SendOTLP OTLP metrics.
 func SendOTLP(ctx context.Context, p Provider, metrics types.OTLP, resources []*types.GroupResource) error {
-	p.Logger().Printf("\n    Pushing OTLP metrics to %s...\n", metrics.Endpoint)
+	p.Logger().Printf("  Pushing OTLP metrics to %s ...\n", metrics.Endpoint)
 	provider, err := setupMeterProvider(ctx, metrics)
 	if err != nil {
 		return err
@@ -165,7 +165,7 @@ func SendOTLP(ctx context.Context, p Provider, metrics types.OTLP, resources []*
 	// Flush any buffered data and cleanly shut down the exporter on exit
 	defer func() {
 		if sErr := provider.Shutdown(ctx); sErr != nil {
-			p.Logger().Printf("error shutting down meter provider: %v\n", sErr)
+			p.Logger().Printf("  ! error shutting down meter provider: %v\n", sErr)
 		}
 	}()
 

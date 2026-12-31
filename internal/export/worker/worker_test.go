@@ -458,3 +458,50 @@ func TestStats_addNamespace(t *testing.T) {
 		}
 	})
 }
+
+func TestWorker_writeErrorsAreCounted(t *testing.T) {
+	w, tmpDir := setupWorker(t)
+	res, ul := getTestData()
+	// the target is a file, so nothing can be written into it
+	w.config.Target = filepath.Join(tmpDir, "file")
+	if err := os.WriteFile(w.config.Target, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cnt, size := w.exportSingleResources(t.Context(), res, ul)
+	if cnt != 0 || size != 0 {
+		t.Errorf("expected nothing to be exported, but got %d resources with size %d", cnt, size)
+	}
+	if res.Error == "" {
+		t.Error("expected the error to be reported for the resource")
+	}
+	// errors are counted per kind, not per instance
+	if w.stats.Errors != 1 {
+		t.Errorf("expected 1 error, but got %d", w.stats.Errors)
+	}
+
+	res2, ul2 := getTestData()
+	w.exportLists(t.Context(), res2, ul2)
+	if res2.Error == "" || w.stats.Errors != 2 {
+		t.Errorf("expected the list error to be counted, got %q and %d errors", res2.Error, w.stats.Errors)
+	}
+}
+
+func TestWorker_namesDifferingInCaseAreDetectedAcrossPages(t *testing.T) {
+	w, tmpDir := setupWorker(t)
+	res, _ := getTestData()
+
+	page := func(name string) *unstructured.UnstructuredList {
+		u := unstructured.Unstructured{}
+		u.SetAPIVersion("v1")
+		u.SetKind("Deployment")
+		u.SetNamespace("ns")
+		u.SetName(name)
+		return &unstructured.UnstructuredList{Items: []unstructured.Unstructured{u}}
+	}
+
+	w.exportSingleResources(t.Context(), res, page("name"))
+	w.exportSingleResources(t.Context(), res, page("NAME"))
+
+	checkDir(t, 2, tmpDir, "ns")
+}
