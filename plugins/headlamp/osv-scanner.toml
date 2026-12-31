@@ -19,9 +19,44 @@ ignoreUntil = 2027-03-03T00:00:00Z
 reason = "dev-only dependency (elliptic) of @kinvolk/headlamp-plugin build tooling, not shipped"
 
 [[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4" # glob (moderate)
+id = "GHSA-64vc-xmc6-68xc" # html-minifier-terser
 ignoreUntil = 2027-03-03T00:00:00Z
-reason = "dev-only dependency (glob) of @kinvolk/headlamp-plugin build tooling, not shipped"
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-8hjf-fpv2-qp3w" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-8qm5-hj8f-2jcg" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-fqqw-8w82-9whr" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-rhj3-8v7v-9x9v" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-w94h-pxwq-2r67" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-xj2w-hgmw-33h3" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
+
+[[IgnoredVulns]]
+id = "GHSA-xwg2-h89f-j6f4" # html-minifier-terser
+ignoreUntil = 2027-03-03T00:00:00Z
+reason = "dev-only dependency (html-minifier-terser via html-webpack-plugin) of @kinvolk/headlamp-plugin build tooling, not shipped; no fixed version available"
 
 [[IgnoredVulns]]
 id = "GHSA-6jcc-5g8w-32mx" # i18next (moderate)
