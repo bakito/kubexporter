@@ -10,7 +10,7 @@ var docsCobraMapping = map[string]string{
 	`target`: `The target directory`,
 	`clear-target`: `Clear the target directory before exporting`,
 	`summary`: `If enabled, a summary is printed`,
-	`progress`: `Progress mode bar|tui|simple|none`,
+	`progress`: `Progress mode bar|tui|simple|none (env KUBEXPORTER_PROGRESS)`,
 	`namespace`: `A single namespace (default all)`,
 	`include-cluster-resources`: `Export cluster-scoped resources too, when a namespace filter is active`,
 	`worker`: `The number of parallel worker`,

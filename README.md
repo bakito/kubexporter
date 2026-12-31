@@ -85,7 +85,7 @@ Flags:
       --client-certificate string                Path to a client certificate file for TLS
       --client-key string                        Path to a client key file for TLS
       --cluster string                           The name of the kubeconfig cluster to use
-      --config string                            config file
+      --config string                            config file (env KUBEXPORTER_CONFIG)
       --context string                           The name of the kubeconfig context to use
       --created-within duration                  The max allowed age duration for the resources
       --disable-compression[=true|false]         If true, opt-out of response compression for all requests to the server
@@ -101,7 +101,7 @@ Flags:
       --openreports[=true|false]                 OpenReports is enabled
       --otlp-metrics[=true|false]                OTLP Metrics are enabled
   -o, --output string                            Output format. One of: (json, yaml, kyaml). (default "yaml")
-  -p, --progress string                          Progress mode bar|tui|simple|none (default "bar")
+  -p, --progress string                          Progress mode bar|tui|simple|none (env KUBEXPORTER_PROGRESS) (default "bar")
       --proxy-url string                         Proxy URL to use for requests to the API server
   -q, --quiet[=true|false]                       Output is prevented
       --request-timeout string                   The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
@@ -138,6 +138,8 @@ Use "kubexporter [command] --help" for more information about a command.
 |---|---|
 | ![simple](docs/vhs/progress-simple.gif) | ![none](docs/vhs/progress-none.gif) |
 
+- The mode can be set via `--progress` flag, env variable `KUBEXPORTER_PROGRESS` or `progress` in the config file, in this
+  order of precedence.
 - `bar` and `tui` need a terminal; without one, `simple` is used automatically.
 - The former mode `bubbles` is deprecated: it is the same as `bar` and still accepted.
 - An export is canceled with `Ctrl+C` (in `bar` mode also with `q` or `Esc`); the process exits with code `130`.
@@ -165,7 +167,7 @@ Archive, uploads and metrics are processed right after the export, their output 
 | `Ctrl+C` | cancel the export immediately |
 
 Kinds that should not be exported can be excluded right from the view: `x` adds the selected kind to
-`excluded.kinds` of the config file (`--config`), pressing `x` again on a kind excluded in the same
+`excluded.kinds` of the config file (`--config` or `KUBEXPORTER_CONFIG`), pressing `x` again on a kind excluded in the same
 view removes it. The config file is updated immediately, keeping its comments and formatting. The
 running export is not changed, the kind is excluded from the next export on. Without a config file
 kinds can not be excluded.
@@ -176,6 +178,9 @@ kinds can not be excluded.
 
 KubExporter exports by default all resources and allows excluding unwanted resources.
 The benefit is that new custom resource definitions are automatically considered in the export.
+
+The path of the config file can be provided via `--config` flag or env variable `KUBEXPORTER_CONFIG`. If both are set,
+the flag is used.
 
 Example configuration: [config.yaml](config.yaml)
 
@@ -239,7 +244,7 @@ target:
 clearTarget:
 # If enabled, a summary is printed (bool)
 summary:
-# Progress mode bar|tui|simple|none (string)
+# Progress mode bar|tui|simple|none (env KUBEXPORTER_PROGRESS) (string)
 progress:
 # A single namespace (default all) (string)
 namespace:

@@ -503,11 +503,11 @@ func TestExcludeNeedsConfigFile(t *testing.T) {
 	if cmd := press(m, "x"); cmd != nil {
 		t.Error("no action expected without a config file")
 	}
-	if view := ansi.Strip(m.render()); !strings.Contains(view, "config file is used (--config)") {
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "config file is used (--config or "+types.EnvConfig+")") {
 		t.Errorf("notice expected:\n%s", view)
 	}
 	press(m, "?")
-	if view := ansi.Strip(m.render()); !strings.Contains(view, "needs a config file") {
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "needs a config file: --config or "+types.EnvConfig+")") {
 		t.Errorf("help expected:\n%s", view)
 	}
 

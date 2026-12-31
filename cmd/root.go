@@ -56,7 +56,7 @@ var rootCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (env "+types.EnvConfig+")")
 	rootCmd.Flags().
 		BoolP("exclude-defaults", "d", false, "If enabled, default excludes will be applied. ["+strings.Join(types.DefaultExcludedKinds, ", ")+"]")
 
@@ -96,6 +96,15 @@ func init() {
 	klog.SetOutput(io.Discard)
 }
 
+// configFilePath returns the path of the config file, empty if none is used.
+// The config flag has precedence over the environment variable.
+func configFilePath(cmd *cobra.Command) string {
+	if cmd.Flags().Changed("config") {
+		return cfgFile
+	}
+	return os.Getenv(types.EnvConfig)
+}
+
 func readConfig(
 	cmd *cobra.Command,
 	configFlags *genericclioptions.ConfigFlags,
@@ -103,10 +112,15 @@ func readConfig(
 ) (*types.Config, error) {
 	config := types.NewConfig(configFlags, printFlags)
 
-	if cfgFile != "" {
-		if err := types.UpdateFrom(config, cfgFile); err != nil {
+	if path := configFilePath(cmd); path != "" {
+		if err := types.UpdateFrom(config, path); err != nil {
 			return nil, err
 		}
+	}
+
+	// overrules the config file, but not the progress flag evaluated below
+	if p := os.Getenv(types.EnvProgress); p != "" {
+		config.Progress = types.Progress(p)
 	}
 
 	cmd.Flags().Visit(func(f *pflag.Flag) {
