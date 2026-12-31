@@ -22,6 +22,18 @@ type Info struct {
 	Fields []Field
 	// PageSize is the query page size, the number of pages is only shown if it is > 0.
 	PageSize int
+	// Excluder excludes kinds from future exports, nil if excluding is not supported:
+	// kinds can only be excluded if a config file is used.
+	Excluder Excluder
+}
+
+// Excluder persists the kinds excluded from within the view. The kinds are identified by
+// their group and kind, see types.GroupResource.GroupKind.
+type Excluder interface {
+	// Exclude excludes the kind from future exports.
+	Exclude(groupKind string) error
+	// Include reverts the exclusion of a kind.
+	Include(groupKind string) error
 }
 
 // Field is a label / value pair shown in the header of the view.
@@ -184,6 +196,12 @@ type (
 	// doneMsg is sent when all work is done.
 	doneMsg struct {
 		err error
+	}
+	// excludeMsg is the result of excluding a kind or including it again.
+	excludeMsg struct {
+		key      string
+		excluded bool
+		err      error
 	}
 	// tickMsg triggers a redraw, so the elapsed times keep running.
 	tickMsg time.Time

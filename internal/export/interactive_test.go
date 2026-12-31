@@ -2,12 +2,15 @@ package export
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/bakito/kubexporter/internal/export/progress"
 	"github.com/bakito/kubexporter/internal/export/progress/nop"
 	"github.com/bakito/kubexporter/internal/log"
+	"github.com/bakito/kubexporter/internal/types"
 )
 
 // fakeView collects the lines shown within an interactive progress view.
@@ -68,5 +71,45 @@ func TestLoggerRedirect(t *testing.T) {
 	})
 	if buf.String() != "redirected\n" || stdout != "direct\n" {
 		t.Errorf("buffer %q, stdout %q", buf.String(), stdout)
+	}
+}
+
+func TestViewInfoExcluder(t *testing.T) {
+	config := types.NewConfig(nil, nil)
+	e := &exporter{config: config, l: log.New(true, false)}
+	if e.viewInfo().Excluder != nil {
+		t.Error("kinds can not be excluded without a config file")
+	}
+
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(file, []byte("worker: 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := types.UpdateFrom(config, file); err != nil {
+		t.Fatal(err)
+	}
+	excluder := e.viewInfo().Excluder
+	if excluder == nil {
+		t.Fatal("excluder expected with a config file")
+	}
+	if err := excluder.Exclude("apps.ReplicaSet"); err != nil {
+		t.Fatal(err)
+	}
+	if err := excluder.Exclude("Pod"); err != nil {
+		t.Fatal(err)
+	}
+	if err := excluder.Include("apps.ReplicaSet"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "worker: 2\nexcluded:\n  kinds:\n    - Pod\n"; string(b) != want {
+		t.Errorf("unexpected config file:\n%s", b)
+	}
+	// the running export is not changed
+	if len(config.Excluded.Kinds) != 0 {
+		t.Errorf("unexpected excluded kinds: %v", config.Excluded.Kinds)
 	}
 }

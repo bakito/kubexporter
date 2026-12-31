@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -399,5 +400,121 @@ func TestWorkersAreShownAsInBarMode(t *testing.T) {
 		if !found {
 			t.Errorf("row %q not found in:\n%s", want, strings.Join(got, "\n"))
 		}
+	}
+}
+
+// fakeExcluder collects the excluded kinds.
+type fakeExcluder struct {
+	kinds []string
+	err   error
+}
+
+func (f *fakeExcluder) Exclude(groupKind string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.kinds = append(f.kinds, groupKind)
+	return nil
+}
+
+func (f *fakeExcluder) Include(groupKind string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.kinds = slices.DeleteFunc(f.kinds, func(k string) bool { return k == groupKind })
+	return nil
+}
+
+// pressExclude presses the exclude key and applies the result of the action.
+func pressExclude(t *testing.T, m *model) {
+	t.Helper()
+	cmd := press(m, "x")
+	if cmd == nil {
+		t.Fatal("exclude action expected")
+	}
+	m.Update(cmd())
+}
+
+func TestExcludeAndInclude(t *testing.T) {
+	m := defaultModel()
+	excluder := &fakeExcluder{}
+	m.info.Excluder = excluder
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "x exclude") || strings.Contains(view, "⊘") {
+		t.Errorf("exclude hint and no excluded kind expected:\n%s", view)
+	}
+
+	press(m, "down")
+	pressExclude(t, m)
+	if !slices.Equal(excluder.kinds, []string{"apps.Deployment"}) {
+		t.Errorf("unexpected excluded kinds: %v", excluder.kinds)
+	}
+	view := ansi.Strip(m.render())
+	for _, want := range []string{
+		// the kind keeps its state
+		"⊘ · queued", "1 excluded", "x include", "excluded in the config file",
+		"excluded apps.Deployment in the config file, applies from the next export",
+	} {
+		if !strings.Contains(view, want) {
+			t.Errorf("%q expected:\n%s", want, view)
+		}
+	}
+	if m.totals.done != 0 || m.selected().state != stateQueued {
+		t.Error("the export must not be changed by excluding a kind")
+	}
+
+	// the other kinds can still be excluded, the notice is removed by the next key
+	press(m, "down")
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "x exclude") || strings.Contains(view, "applies from") {
+		t.Errorf("exclude hint without notice expected:\n%s", view)
+	}
+
+	// an excluded kind is included again, also when the export is done
+	m.Update(finishMsg{})
+	m.Update(doneMsg{})
+	press(m, "g", "down")
+	pressExclude(t, m)
+	if len(excluder.kinds) != 0 || m.selected().excluded {
+		t.Errorf("kind expected to be included again: %v", excluder.kinds)
+	}
+	view = ansi.Strip(m.render())
+	if strings.Contains(view, "⊘") || !strings.Contains(view, "included apps.Deployment again") {
+		t.Errorf("no excluded kind expected:\n%s", view)
+	}
+}
+
+func TestExcludeFails(t *testing.T) {
+	m := defaultModel()
+	m.info.Excluder = &fakeExcluder{err: errors.New("read-only\nfile")}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	pressExclude(t, m)
+	view := ansi.Strip(m.render())
+	if m.selected().excluded || !strings.Contains(view, "exclude ConfigMap failed: read-only file") {
+		t.Errorf("error expected:\n%s", view)
+	}
+}
+
+func TestExcludeNeedsConfigFile(t *testing.T) {
+	m := defaultModel()
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if view := ansi.Strip(m.render()); strings.Contains(view, "x exclude") {
+		t.Errorf("no exclude hint expected:\n%s", view)
+	}
+	if cmd := press(m, "x"); cmd != nil {
+		t.Error("no action expected without a config file")
+	}
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "config file is used (--config)") {
+		t.Errorf("notice expected:\n%s", view)
+	}
+	press(m, "?")
+	if view := ansi.Strip(m.render()); !strings.Contains(view, "needs a config file") {
+		t.Errorf("help expected:\n%s", view)
+	}
+
+	// while the filter is edited, the key is part of the filter
+	m.info.Excluder = &fakeExcluder{}
+	press(m, "?", "/")
+	if cmd := press(m, "x"); cmd != nil || m.filter != "x" {
+		t.Errorf("filter expected, got %q", m.filter)
 	}
 }

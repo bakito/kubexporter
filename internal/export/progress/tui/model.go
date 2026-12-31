@@ -32,6 +32,8 @@ type kind struct {
 	order int
 	// started is used to follow the most recently started kind.
 	started time.Time
+	// excluded is true if the kind was excluded from future exports within this view.
+	excluded bool
 }
 
 // phase is the phase of the whole export.
@@ -126,6 +128,9 @@ type model struct {
 	follow        bool
 	showHelp      bool
 	confirmCancel bool
+	// notice is the result of the last exclude action.
+	notice    string
+	noticeErr bool
 }
 
 func (*model) Init() tea.Cmd {
@@ -204,6 +209,9 @@ func (m *model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.phase = phasePostProcessing
 			m.layout()
 		}
+
+	case excludeMsg:
+		m.excludeResult(msg)
 
 	case logMsg:
 		m.logs = append(m.logs, string(msg))
@@ -376,7 +384,12 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 
+	// the notice is shown until the next key is pressed
+	m.notice, m.noticeErr = "", false
+
 	switch key {
+	case "x":
+		return m.toggleExclude()
 	case "q", "esc", "enter":
 		if !m.running() {
 			return tea.Quit
@@ -411,6 +424,61 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.showHelp = true
 	}
 	return nil
+}
+
+// toggleExclude excludes the selected kind from future exports or includes it again. The
+// export being shown is not changed.
+func (m *model) toggleExclude() tea.Cmd {
+	if m.info.Excluder == nil {
+		m.notice, m.noticeErr = "kinds can only be excluded if a config file is used (--config)", true
+		return nil
+	}
+	k := m.selected()
+	if k == nil {
+		return nil
+	}
+	excluder, key, exclude := m.info.Excluder, k.res.GroupKind(), !k.excluded
+	return func() tea.Msg {
+		var err error
+		if exclude {
+			err = excluder.Exclude(key)
+		} else {
+			err = excluder.Include(key)
+		}
+		return excludeMsg{key: key, excluded: exclude, err: err}
+	}
+}
+
+// excludeResult takes over the result of excluding a kind or including it again.
+func (m *model) excludeResult(msg excludeMsg) {
+	if msg.err != nil {
+		action := "include"
+		if msg.excluded {
+			action = "exclude"
+		}
+		m.notice, m.noticeErr = action+" "+msg.key+" failed: "+msg.err.Error(), true
+		return
+	}
+	if k := m.byKey[msg.key]; k != nil {
+		k.excluded = msg.excluded
+	}
+	m.noticeErr = false
+	if msg.excluded {
+		m.notice = "excluded " + msg.key + " in the config file, applies from the next export"
+	} else {
+		m.notice = "included " + msg.key + " again in the config file"
+	}
+}
+
+// excludedKinds is the number of kinds excluded within this view.
+func (m *model) excludedKinds() int {
+	n := 0
+	for _, k := range m.kinds {
+		if k.excluded {
+			n++
+		}
+	}
+	return n
 }
 
 // filterKey handles a key while the filter is edited.
