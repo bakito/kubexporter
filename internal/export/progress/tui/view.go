@@ -35,6 +35,11 @@ const (
 
 	separator = " · "
 	margin    = " "
+
+	// the markers of a row of the table of kinds.
+	markerNone     = "  "
+	markerSelected = "> "
+	markerExcluded = "⊘ "
 )
 
 // paneLayout is the vertical layout of the view.
@@ -261,6 +266,9 @@ func (m *model) tableTitle() (title, right string) {
 	if m.follow && m.phase == phaseExporting {
 		opts = append(opts, "follow")
 	}
+	if n := m.excludedKinds(); n > 0 {
+		opts = append(opts, fmt.Sprintf("%d excluded", n))
+	}
 	if len(m.visible) != len(m.kinds) {
 		opts = append(opts, fmt.Sprintf("%d shown", len(m.visible)))
 	}
@@ -409,8 +417,15 @@ func (m *model) table(rows int) []string {
 // tableRow renders the row of a kind. The selected row is highlighted as a whole; in
 // all other rows the state and the values have their own colors.
 func (m *model) tableRow(cols []column, k *kind, selected bool) string {
+	marker := markerNone
+	switch {
+	case k.excluded:
+		marker = markerExcluded
+	case selected:
+		marker = markerSelected
+	}
 	if selected {
-		line := margin + "> "
+		line := margin + marker
 		var lineSb412 strings.Builder
 		for j, c := range cols {
 			if j > 0 {
@@ -427,8 +442,12 @@ func (m *model) tableRow(cols []column, k *kind, selected bool) string {
 	base := m.rowStyle(k.state)
 	// only finished kinds have colored values, the others are shown in the color of their state
 	colored := k.state == stateDone
+	if k.excluded {
+		// excluded kinds are dimmed, except for their state
+		base, colored = m.styles.Details, false
+	}
 	var sb strings.Builder
-	sb.WriteString(margin + "  ")
+	sb.WriteString(margin + fg(m.styles.Warning).Render(marker))
 	for j, c := range cols {
 		if j > 0 {
 			sb.WriteString("  ")
@@ -493,6 +512,13 @@ func (m *model) details(lines int) []string {
 		head := m.styles.Main.Render(k.res.GroupKind()) + " " +
 			fg(m.styles.Secondary).Render(k.res.APIGroupVersion) +
 			m.styles.Details.Render(separator) + m.stateStyle(k.state).Render(stateLabel(k.state))
+		if k.excluded {
+			head += m.styles.Details.Render(
+				separator,
+			) + fg(
+				m.styles.Warning,
+			).Render(markerExcluded+"excluded in the config file")
+		}
 		out = append(out, margin+head)
 		if k.state == stateError {
 			// a long error is continued on the next line
@@ -500,6 +526,14 @@ func (m *model) details(lines int) []string {
 				out = append(out, margin+m.styles.Error.Render(part))
 			}
 		}
+	}
+	if m.notice != "" {
+		style := fg(m.styles.Warning)
+		if m.noticeErr {
+			style = m.styles.Error
+		}
+		// the result of the last action is always shown
+		out = append(out[:min(len(out), lines-1)], margin+style.Render(oneLine(m.notice)))
 	}
 	// the most recent lines printed after the export fill the remaining lines
 	if free := lines - len(out); free > 0 && len(m.logs) > 0 {
@@ -564,6 +598,13 @@ func (m *model) footer() string {
 		m.keyHint("↑/↓", "move"), m.keyHint("/", "filter"), m.keyHint("s", "sort"),
 		m.keyHint("e", "errors only"), m.keyHint("f", "follow"), m.keyHint("?", "help"),
 	}
+	if m.info.Excluder != nil {
+		if k := m.selected(); k != nil && k.excluded {
+			keys = append(keys, m.keyHint("x", "include"))
+		} else {
+			keys = append(keys, m.keyHint("x", "exclude"))
+		}
+	}
 	switch {
 	case !m.running():
 		keys = append(keys, m.keyHint("q", "close"))
@@ -573,6 +614,14 @@ func (m *model) footer() string {
 		keys = append(keys, m.keyHint("q", "cancel"))
 	}
 	return margin + strings.Join(keys, sep)
+}
+
+// excludeHelp describes the key excluding a kind.
+func (m *model) excludeHelp() string {
+	if m.info.Excluder == nil {
+		return "exclude the kind in the config file (needs a config file: --config)"
+	}
+	return "exclude the kind in the config file from the next export on / include it again"
 }
 
 // helpLines describes all keys.
@@ -585,6 +634,7 @@ func (m *model) helpLines() []string {
 		{"s", "change the order: kind, state, instances, size, duration"},
 		{"e", "show only kinds with errors"},
 		{"f", "follow the kinds being exported"},
+		{"x", m.excludeHelp()},
 		{"q", "cancel the export; close the view when it is done"},
 		{"ctrl+c", "cancel the export immediately"},
 		{"any key", "close this help"},

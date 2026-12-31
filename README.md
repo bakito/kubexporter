@@ -159,9 +159,16 @@ Archive, uploads and metrics are processed right after the export, their output 
 | `s` | change the order: kind, state, instances, size, duration |
 | `e` | show only kinds with errors |
 | `f` | follow the kinds being exported |
+| `x` | exclude the selected kind in the config file / include it again |
 | `?` | help |
 | `q` | cancel the export (asks for confirmation); close the view when the export is done |
 | `Ctrl+C` | cancel the export immediately |
+
+Kinds that should not be exported can be excluded right from the view: `x` adds the selected kind to
+`excluded.kinds` of the config file (`--config`), pressing `x` again on a kind excluded in the same
+view removes it. The config file is updated immediately, keeping its comments and formatting. The
+running export is not changed, the kind is excluded from the next export on. Without a config file
+kinds can not be excluded.
 
 ## Configuration
 

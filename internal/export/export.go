@@ -169,6 +169,10 @@ func (e *exporter) Export(ctx context.Context) (err error) {
 // viewInfo describes the export for the header of the full screen progress view.
 func (e *exporter) viewInfo() tui.Info {
 	info := tui.Info{Version: version.Version, PageSize: e.config.QueryPageSize}
+	// kinds can only be excluded if there is a config file to add them to
+	if file := e.config.ConfigFile(); file != "" {
+		info.Excluder = configExcluder(file)
+	}
 	// the entries identifying what is exported from where to where
 	for _, en := range e.introEntries() {
 		switch en.label {
@@ -179,6 +183,18 @@ func (e *exporter) viewInfo() tui.Info {
 		}
 	}
 	return info
+}
+
+// configExcluder adds the kinds excluded within the progress view to the config file with
+// this path. The running export is not changed, the kinds are excluded from the next export on.
+type configExcluder string
+
+func (c configExcluder) Exclude(groupKind string) error {
+	return types.ExcludeKind(string(c), groupKind)
+}
+
+func (c configExcluder) Include(groupKind string) error {
+	return types.IncludeKind(string(c), groupKind)
 }
 
 // finishExport does everything following the export itself: the summary and the post processing.

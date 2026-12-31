@@ -120,7 +120,11 @@ func UpdateFrom(config *Config, path string) error {
 	if err != nil {
 		return err
 	}
-	return yaml.Unmarshal(b, config)
+	if err := yaml.Unmarshal(b, config); err != nil {
+		return err
+	}
+	config.configFile = path
+	return nil
 }
 
 // NewConfig create a new config.
@@ -185,11 +189,18 @@ type Config struct {
 
 	excludedSet set
 	includedSet set
+	// configFile is the path of the file the config was read from.
+	configFile string
 	// templates caches the parsed file name templates
 	templates   sync.Map
 	log         log.YALI
 	configFlags *genericclioptions.ConfigFlags
 	PrintFlags  *genericclioptions.PrintFlags `json:"-" yaml:"-"`
+}
+
+// ConfigFile is the path of the file the config was read from, empty if no config file is used.
+func (c *Config) ConfigFile() string {
+	return c.configFile
 }
 
 func (c *Config) MaxArchiveAge() time.Time {
