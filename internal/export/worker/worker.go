@@ -27,7 +27,7 @@ import (
 const canceled = Canceled
 
 // Canceled is the error reported for a resource that was not exported because the export was canceled.
-const Canceled = "Canceled"
+const Canceled = types.ErrorCanceled
 
 // Worker interface.
 type Worker interface {
@@ -47,18 +47,6 @@ type worker struct {
 	stats         Stats
 	// names counts the exported names of the current kind, to detect names only differing in case.
 	names map[string]int
-	// labelWidth is the width of the kind column of the simple progress.
-	labelWidth int
-}
-
-// Option configures a worker.
-type Option func(*worker)
-
-// WithLabelWidth sets the width of the kind column printed by the simple progress.
-func WithLabelWidth(width int) Option {
-	return func(w *worker) {
-		w.labelWidth = width
-	}
 }
 
 // Stats worker stats.
@@ -112,7 +100,6 @@ func New(
 	config *types.Config,
 	ac *client.APIClient,
 	prog progress.Progress,
-	opts ...Option,
 ) Worker {
 	w := &worker{
 		id:     id + 1,
@@ -121,10 +108,6 @@ func New(
 		ac:     ac,
 		prog:   prog.NewWorker(),
 	}
-	for _, opt := range opts {
-		opt(w)
-	}
-
 	return w
 }
 
@@ -143,21 +126,6 @@ func cancel(res *types.GroupResource) {
 	if res.Error == "" {
 		res.Error = canceled
 	}
-}
-
-// printSimpleProgress prints the line of a finished kind in simple progress mode.
-func (w *worker) printSimpleProgress(res *types.GroupResource) {
-	if w.config.Progress != types.ProgressSimple {
-		return
-	}
-	l := w.config.Logger()
-	kind := res.GroupKind()
-	if res.Error != "" && res.Error != canceled {
-		l.Printf("  ! %-*s  %s\n", w.labelWidth, kind, res.Error)
-		return
-	}
-	l.Checkf("%-*s  %6d resources  %s\n", w.labelWidth, kind, res.ExportedInstances,
-		types.FormatDuration(res.QueryDuration+res.ExportDuration))
 }
 
 // Stop end worker.
@@ -199,14 +167,14 @@ func (w *worker) GenerateWork() func(resource *types.GroupResource) {
 		if w.ctx.Err() != nil {
 			// the export was canceled, skip the remaining resources
 			res.Error = canceled
-			w.prog.IncrementMainBar()
+			w.prog.FinishKind(*res)
 			return
 		}
 		w.stats.Kinds++
 		w.queryFinished = false
 		w.currentKind = res.GroupKind()
 		w.names = make(map[string]int)
-		w.prog.Reset()
+		w.prog.StartKind(*res)
 
 		for _, namespace := range w.namespacesForResource(res) {
 			if w.ctx.Err() != nil {
@@ -224,9 +192,7 @@ func (w *worker) GenerateWork() func(resource *types.GroupResource) {
 		w.stats.ExportedSize += res.ExportedSize
 		w.stats.Pages += res.Pages
 
-		w.printSimpleProgress(res)
-
-		w.prog.IncrementMainBar()
+		w.prog.FinishKind(*res)
 	}
 }
 

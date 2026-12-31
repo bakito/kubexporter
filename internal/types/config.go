@@ -39,11 +39,18 @@ const (
 	// ProgressBar progress bar mode.
 	ProgressBar = Progress("bar")
 	// ProgressBarBubbles bubbles progress bar mode.
+	//
+	// It is still accepted and handled as ProgressBar.
 	ProgressBarBubbles = Progress("bubbles")
+	// ProgressTUI full screen terminal ui mode.
+	ProgressTUI = Progress("tui")
 	// ProgressSimple simple progress mode.
 	ProgressSimple = Progress("simple")
 	// ProgressNone no progress.
 	ProgressNone = Progress("none")
+
+	// ErrorCanceled is the error of a resource that was not exported because the export was canceled.
+	ErrorCanceled = "Canceled"
 
 	// DefaultMaskReplacement Default Mask Replacement.
 	DefaultMaskReplacement = "*****"
@@ -160,7 +167,7 @@ type Config struct {
 	Target                  string             `docs:"The target directory"                                                   docs-cli:"target"                    json:"target"                  yaml:"target"`
 	ClearTarget             bool               `docs:"Clear the target directory before exporting"                            docs-cli:"clear-target"              json:"clearTarget"             yaml:"clearTarget"`
 	Summary                 bool               `docs:"If enabled, a summary is printed"                                       docs-cli:"summary"                   json:"summary"                 yaml:"summary"`
-	Progress                Progress           `docs:"Progress mode bar|bubbles|simple|none"                                  docs-cli:"progress"                  json:"progress"                yaml:"progress"`
+	Progress                Progress           `docs:"Progress mode bar|tui|simple|none"                                      docs-cli:"progress"                  json:"progress"                yaml:"progress"`
 	Namespace               *string            `docs:"A single namespace (default all)"                                       docs-cli:"namespace"                 json:"namespace,omitempty"     yaml:"namespace,omitempty"`
 	Namespaces              []string           `docs:"Multiple namespaces (joined with namespace, if both are set)"           json:"namespaces,omitempty"          yaml:"namespaces,omitempty"`
 	IncludeClusterResources bool               `docs:"Export cluster-scoped resources too, when a namespace filter is active" docs-cli:"include-cluster-resources" json:"includeClusterResources" yaml:"includeClusterResources"`
@@ -665,7 +672,7 @@ func (c *Config) fileNameTemplate(templ string) (*template.Template, error) {
 }
 
 // ProgressModes are all supported progress modes.
-var ProgressModes = []Progress{ProgressBar, ProgressBarBubbles, ProgressSimple, ProgressNone}
+var ProgressModes = []Progress{ProgressBar, ProgressTUI, ProgressSimple, ProgressNone}
 
 // Validate the config.
 func (c *Config) Validate() error {
@@ -704,7 +711,8 @@ func (c *Config) Validate() error {
 		c.Progress = ProgressNone
 	}
 
-	if c.Progress == "" {
+	if c.Progress == "" || c.Progress == ProgressBarBubbles {
+		// bubbles is the deprecated name of the bar mode
 		c.Progress = ProgressBar
 	}
 	if !slices.Contains(ProgressModes, c.Progress) {

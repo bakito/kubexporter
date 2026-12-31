@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dustin/go-humanize"
@@ -22,9 +23,10 @@ import (
 	"github.com/bakito/kubexporter/internal/client"
 	"github.com/bakito/kubexporter/internal/export/metrics"
 	"github.com/bakito/kubexporter/internal/export/progress"
-	"github.com/bakito/kubexporter/internal/export/progress/bubbles"
-	"github.com/bakito/kubexporter/internal/export/progress/mpb"
+	"github.com/bakito/kubexporter/internal/export/progress/bar"
 	"github.com/bakito/kubexporter/internal/export/progress/nop"
+	"github.com/bakito/kubexporter/internal/export/progress/simple"
+	"github.com/bakito/kubexporter/internal/export/progress/tui"
 	"github.com/bakito/kubexporter/internal/export/worker"
 	"github.com/bakito/kubexporter/internal/log"
 	"github.com/bakito/kubexporter/internal/render"
@@ -62,15 +64,18 @@ func newProgress(
 	config *types.Config,
 	resources []*types.GroupResource,
 	cancel progress.Canceler,
+	info tui.Info,
 ) progress.Progress {
 	if config.Quiet {
 		return nop.NewProgress()
 	}
 	switch config.Progress {
 	case types.ProgressBar:
-		return mpb.NewProgress(resources)
-	case types.ProgressBarBubbles:
-		return bubbles.NewProgress(ctx, resources, cancel)
+		return bar.NewProgress(ctx, resources, cancel)
+	case types.ProgressTUI:
+		return tui.NewProgress(ctx, resources, info, cancel)
+	case types.ProgressSimple:
+		return simple.NewProgress(config.Logger(), resources)
 	default:
 		return nop.NewProgress()
 	}
@@ -91,6 +96,9 @@ type exporter struct {
 	canceled        bool
 	// failed is the error the export failed with.
 	failed error
+	// duration is the duration of the export, if it differs from the time since its start:
+	// an interactive progress view stays open after the work is done.
+	duration time.Duration
 	// discoveryErrors are the API groups that could not be discovered.
 	discoveryErrors []resourceError
 	ac              *client.APIClient
@@ -142,12 +150,43 @@ func (e *exporter) Export(ctx context.Context) (err error) {
 		return strings.Compare(a.APIResource.Kind, b.APIResource.Kind)
 	})
 
-	if err := e.runExport(ctx, cancel, resources); err != nil {
+	prog := newProgress(ctx, e.config, resources, progress.Canceler(cancel), e.viewInfo())
+	var workers []worker.Worker
+	for i := range e.config.Worker {
+		workers = append(workers, worker.New(ctx, i, e.config, e.ac, prog))
+	}
+
+	if view, ok := prog.(progress.Interactive); ok {
+		return e.exportInteractive(ctx, cancel, view, workers, resources)
+	}
+
+	if err := e.runExport(ctx, cancel, prog, workers, resources); err != nil {
 		return err
 	}
+	return e.finishExport(ctx, resources)
+}
+
+// viewInfo describes the export for the header of the full screen progress view.
+func (e *exporter) viewInfo() tui.Info {
+	info := tui.Info{Version: version.Version, PageSize: e.config.QueryPageSize}
+	// the entries identifying what is exported from where to where
+	for _, en := range e.introEntries() {
+		switch en.label {
+		case "cluster", "context", "namespaces", "target":
+			if en.value != "" {
+				info.Fields = append(info.Fields, tui.Field{Label: en.label, Value: en.value})
+			}
+		}
+	}
+	return info
+}
+
+// finishExport does everything following the export itself: the summary and the post processing.
+func (e *exporter) finishExport(ctx context.Context, resources []*types.GroupResource) error {
 	if ctx.Err() != nil {
 		// the export was canceled, skip all post processing
-		return fmt.Errorf("export canceled: %w", context.Cause(ctx))
+		// the same error for every way of canceling: a signal or a key in the progress view
+		return fmt.Errorf("export canceled: %w", ctx.Err())
 	}
 
 	if e.config.Summary {
@@ -159,16 +198,141 @@ func (e *exporter) Export(ctx context.Context) (err error) {
 	return e.postProcess(ctx, resources)
 }
 
-// runExport exports the resources with the configured workers while showing the progress.
-func (e *exporter) runExport(ctx context.Context, cancel context.CancelFunc, resources []*types.GroupResource) error {
-	prog := newProgress(ctx, e.config, resources, progress.Canceler(cancel))
+// exportInteractive runs the export with a progress view that stays open until it is closed
+// by the user. Everything printed after the export is shown within the view and is printed
+// to the terminal as soon as the view is closed.
+func (e *exporter) exportInteractive(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	view progress.Interactive,
+	workers []worker.Worker,
+	resources []*types.GroupResource,
+) error {
+	out := &viewOutput{view: view}
+	restore := e.l.Redirect(out)
+	defer restore()
+	// print everything collected while the view was open, if not already done
+	defer out.release()
 
-	labelWidth := progress.LabelWidth(resources)
-	var workers []worker.Worker
-	for i := range e.config.Worker {
-		workers = append(workers, worker.New(ctx, i, e.config, e.ac, prog, worker.WithLabelWidth(labelWidth)))
+	// the view also has to know when the export is canceled
+	stopProgress := context.AfterFunc(ctx, view.Finish)
+	defer stopProgress()
+
+	var exportErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() {
+			// the time the view stays open is not part of the export
+			e.duration = time.Since(e.start)
+			view.Done(exportErr)
+		}()
+		s, err := worker.RunExport(ctx, workers, resources)
+		e.stats.Add(s)
+		view.Finish()
+		if err != nil {
+			exportErr = err
+			return
+		}
+		// the summary is printed when the view is closed, the view itself shows all kinds
+		out.forward(false)
+		defer out.forward(true)
+		exportErr = e.finishExportForwarding(ctx, resources, out)
+	}()
+
+	if err := view.Run(); err != nil {
+		// without the progress view the export is not continued
+		cancel()
+		out.release()
+		<-done
+		return err
 	}
+	// the view is closed, all further output goes to the terminal
+	out.release()
+	<-done
+	return exportErr
+}
 
+// finishExportForwarding is finishExport, showing the output of the post processing within the view.
+func (e *exporter) finishExportForwarding(ctx context.Context, resources []*types.GroupResource, out *viewOutput) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("export canceled: %w", ctx.Err())
+	}
+	if e.config.Summary {
+		if err := e.printSummary(resources); err != nil {
+			return err
+		}
+	}
+	out.forward(true)
+	return e.postProcess(ctx, resources)
+}
+
+// viewOutput collects the output printed while an interactive progress view is open.
+// The lines are shown within the view and are printed to the terminal when the view is closed.
+type viewOutput struct {
+	mx   sync.Mutex
+	view progress.Interactive
+	// buf holds everything printed while the view is open.
+	buf bytes.Buffer
+	// line is the not yet completed line to be shown in the view.
+	line string
+	// muted is true while the output is not shown within the view.
+	muted bool
+	// released is true as soon as the view is closed: the output is printed directly.
+	released bool
+}
+
+func (o *viewOutput) Write(p []byte) (int, error) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	if o.released {
+		return os.Stdout.Write(p)
+	}
+	o.buf.Write(p)
+	if o.muted {
+		return len(p), nil
+	}
+	o.line += string(p)
+	for {
+		line, rest, found := strings.Cut(o.line, "\n")
+		if !found {
+			break
+		}
+		o.line = rest
+		if line = strings.TrimSpace(line); line != "" {
+			o.view.Log(line)
+		}
+	}
+	return len(p), nil
+}
+
+// forward defines whether the output is shown within the view.
+func (o *viewOutput) forward(enabled bool) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	o.muted = !enabled
+}
+
+// release prints everything collected so far to the terminal; all further output is printed directly.
+func (o *viewOutput) release() {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	if o.released {
+		return
+	}
+	o.released = true
+	_, _ = os.Stdout.Write(o.buf.Bytes())
+	o.buf.Reset()
+}
+
+// runExport exports the resources with the given workers while showing the progress.
+func (e *exporter) runExport(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	prog progress.Progress,
+	workers []worker.Worker,
+	resources []*types.GroupResource,
+) error {
 	var exportErr error
 	var s *worker.Stats
 	var done chan struct{}
@@ -614,7 +778,11 @@ func (e *exporter) statsEntries() []entry {
 	if e.stats.HasErrors() {
 		entries = append(entries, entry{"❗", "errors", strconv.Itoa(e.stats.Errors)})
 	}
-	return append(entries, entry{"⏳", "duration", types.FormatDuration(time.Since(e.start))})
+	duration := e.duration
+	if duration == 0 {
+		duration = time.Since(e.start)
+	}
+	return append(entries, entry{"⏳", "duration", types.FormatDuration(duration)})
 }
 
 func (e *exporter) purgeTarget() error {

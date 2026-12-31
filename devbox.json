@@ -12,7 +12,7 @@
         "export PATH=$(pwd)/bin:$PATH",
         "rm -f docs/vhs/*.gif",
         "vhs docs/vhs/progress-bar.tape",
-        "vhs docs/vhs/progress-bubbles.tape",
+        "vhs docs/vhs/progress-tui.tape",
         "vhs docs/vhs/progress-simple.tape",
         "vhs docs/vhs/progress-none.tape",
         "# optimize the gifs the same way https://github.com/apps/imgbot would",

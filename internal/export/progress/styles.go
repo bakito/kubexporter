@@ -17,6 +17,15 @@ type Styles struct {
 	PrimaryLight color.Color
 	// Empty is the color of the not yet filled part of a progress bar.
 	Empty color.Color
+	// Accent, Secondary and Warning are additional colors used by the full screen view.
+	Accent    color.Color
+	Secondary color.Color
+	Warning   color.Color
+	// OnPrimary is the text color on a primary colored background.
+	OnPrimary color.Color
+	// Green and Red are the colors of the Success and the Error style.
+	Green color.Color
+	Red   color.Color
 
 	Title   lipgloss.Style
 	Main    lipgloss.Style
@@ -55,6 +64,12 @@ func NewStyles(profile colorprofile.Profile) Styles {
 		Primary:      c("#316CE6"),
 		PrimaryLight: c("#6B89E8"),
 		Empty:        c("#5F5F5F"),
+		Accent:       c("#2BC0D0"),
+		Secondary:    c("#A58BF0"),
+		Warning:      c("#E5A50A"),
+		OnPrimary:    c("#FFFFFF"),
+		Green:        c("#30A46C"),
+		Red:          c("#E5484D"),
 		Title:        lipgloss.NewStyle().Bold(true).Foreground(c("#316CE6")),
 		Main:         lipgloss.NewStyle().Bold(true),
 		Label:        lipgloss.NewStyle().Foreground(c("#8A8A8A")),

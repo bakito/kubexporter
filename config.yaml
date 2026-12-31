@@ -1,5 +1,5 @@
 summary: true
-progress: bubbles
+progress: bar
 archive: true
 archiveRetentionDays: 10
 archiveTarget: .

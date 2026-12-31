@@ -341,7 +341,7 @@ func TestConfig_Validate(t *testing.T) {
 				c.Progress = "foo"
 			},
 			wantErr: true,
-			errStr:  `unknown progress mode "foo", must be one of: bar, bubbles, simple, none`,
+			errStr:  `unknown progress mode "foo", must be one of: bar, tui, simple, none`,
 		},
 		{
 			name: "openreports config is accepted by Validate",

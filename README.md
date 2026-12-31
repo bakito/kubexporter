@@ -101,7 +101,7 @@ Flags:
       --openreports[=true|false]                 OpenReports is enabled
       --otlp-metrics[=true|false]                OTLP Metrics are enabled
   -o, --output string                            Output format. One of: (json, yaml, kyaml). (default "yaml")
-  -p, --progress string                          Progress mode bar|bubbles|simple|none (default "bar")
+  -p, --progress string                          Progress mode bar|tui|simple|none (default "bar")
       --proxy-url string                         Proxy URL to use for requests to the API server
   -q, --quiet[=true|false]                       Output is prevented
       --request-timeout string                   The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
@@ -123,19 +123,45 @@ Use "kubexporter [command] --help" for more information about a command.
 
 ### Progress Options
 
-| bar | bubbles |
+| mode | description |
 |---|---|
-| ![bar](docs/vhs/progress-bar.gif) | ![bubbles](docs/vhs/progress-bubbles.gif) |
+| `bar` | progress bars: one for all kinds and one for each worker (default) |
+| `tui` | full screen view of the export: workers, all kinds with their state and the result of each kind |
+| `simple` | one line for each exported kind, also used when the output is not a terminal |
+| `none` | no progress |
+
+| bar | tui |
+|---|---|
+| ![bar](docs/vhs/progress-bar.gif) | ![tui](docs/vhs/progress-tui.gif) |
 
 | simple | none |
 |---|---|
 | ![simple](docs/vhs/progress-simple.gif) | ![none](docs/vhs/progress-none.gif) |
 
-- `bar` and `bubbles` need a terminal; without one, `simple` is used automatically.
-- An export is canceled with `Ctrl+C` (in `bubbles` mode also with `q` or `Esc`); the process exits with code `130`.
+- `bar` and `tui` need a terminal; without one, `simple` is used automatically.
+- The former mode `bubbles` is deprecated: it is the same as `bar` and still accepted.
+- An export is canceled with `Ctrl+C` (in `bar` mode also with `q` or `Esc`); the process exits with code `130`.
 - On narrow terminals long kind names are truncated, so the progress never wraps.
 - Colors are adapted to the capabilities of the terminal and are disabled if `NO_COLOR` is set.
 - Kinds that could not be exported are listed in an `Errors` section after the export; the exit code stays `0`.
+
+#### The `tui` mode
+
+The view stays open when the export is done, so the result of every kind can be inspected.
+Archive, uploads and metrics are processed right after the export, their output is shown in the
+`Details` pane. When the view is closed, the usual output (summary, errors and result) is printed.
+
+| key | action |
+|---|---|
+| `↑`/`↓`, `j`/`k` | move the selection |
+| `PgUp`/`PgDn`, `g`/`G` | move a page, first / last kind |
+| `/` | filter by group or kind (`Enter` apply, `Esc` clear) |
+| `s` | change the order: kind, state, instances, size, duration |
+| `e` | show only kinds with errors |
+| `f` | follow the kinds being exported |
+| `?` | help |
+| `q` | cancel the export (asks for confirmation); close the view when the export is done |
+| `Ctrl+C` | cancel the export immediately |
 
 ## Configuration
 
@@ -206,7 +232,7 @@ target:
 clearTarget:
 # If enabled, a summary is printed (bool)
 summary:
-# Progress mode bar|bubbles|simple|none (string)
+# Progress mode bar|tui|simple|none (string)
 progress:
 # A single namespace (default all) (string)
 namespace:
