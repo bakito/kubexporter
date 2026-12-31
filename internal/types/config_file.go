@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"github.com/ghodss/yaml"
-	yamlv3 "go.yaml.in/yaml/v4"
+	yamlv4 "go.yaml.in/yaml/v4"
 )
 
 const (
@@ -108,24 +108,24 @@ func writeFileAtomic(path string, content []byte, mode os.FileMode) error {
 // setExcludedKind returns the content of the config file with the kind added to or removed
 // from excluded.kinds; nil if there is nothing to change.
 func setExcludedKind(content []byte, groupKind string, exclude bool) ([]byte, error) {
-	var doc yamlv3.Node
-	if err := yamlv3.Unmarshal(content, &doc); err != nil {
+	var doc yamlv4.Node
+	if err := yamlv4.Unmarshal(content, &doc); err != nil {
 		return nil, err
 	}
-	var root *yamlv3.Node
+	var root *yamlv4.Node
 	if len(doc.Content) > 0 {
 		root = doc.Content[0]
-		if root.Kind != yamlv3.MappingNode {
+		if root.Kind != yamlv4.MappingNode {
 			return nil, errors.New("is not a mapping")
 		}
 	}
 
 	_, excluded := mappingValue(root, keyExcluded)
 	_, kinds := mappingValue(excluded, keyKinds)
-	if kinds != nil && kinds.Kind != yamlv3.SequenceNode && !isNull(kinds) {
+	if kinds != nil && kinds.Kind != yamlv4.SequenceNode && !isNull(kinds) {
 		return nil, errors.New("excluded.kinds is not a list")
 	}
-	present := kinds != nil && slices.ContainsFunc(kinds.Content, func(n *yamlv3.Node) bool { return isKind(n, groupKind) })
+	present := kinds != nil && slices.ContainsFunc(kinds.Content, func(n *yamlv4.Node) bool { return isKind(n, groupKind) })
 	if present == exclude {
 		return nil, nil
 	}
@@ -138,8 +138,8 @@ func setExcludedKind(content []byte, groupKind string, exclude bool) ([]byte, er
 }
 
 // mappingValue returns the key and the value node of a key of a mapping, nil if not found.
-func mappingValue(mapping *yamlv3.Node, key string) (keyNode, value *yamlv3.Node) {
-	if mapping == nil || mapping.Kind != yamlv3.MappingNode {
+func mappingValue(mapping *yamlv4.Node, key string) (keyNode, value *yamlv4.Node) {
+	if mapping == nil || mapping.Kind != yamlv4.MappingNode {
 		return nil, nil
 	}
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
@@ -150,26 +150,26 @@ func mappingValue(mapping *yamlv3.Node, key string) (keyNode, value *yamlv3.Node
 	return nil, nil
 }
 
-func isNull(n *yamlv3.Node) bool {
-	return n.Kind == yamlv3.ScalarNode && n.Tag == "!!null"
+func isNull(n *yamlv4.Node) bool {
+	return n.Kind == yamlv4.ScalarNode && n.Tag == "!!null"
 }
 
-func isKind(n *yamlv3.Node, groupKind string) bool {
-	return n.Kind == yamlv3.ScalarNode && n.Value == groupKind
+func isKind(n *yamlv4.Node, groupKind string) bool {
+	return n.Kind == yamlv4.ScalarNode && n.Value == groupKind
 }
 
-func isBlock(n *yamlv3.Node) bool {
-	return n.Style&yamlv3.FlowStyle == 0
+func isBlock(n *yamlv4.Node) bool {
+	return n.Style&yamlv4.FlowStyle == 0
 }
 
 // isEmptyValue reports whether the key has no value at all: nothing follows the key in the file.
-func isEmptyValue(n *yamlv3.Node) bool {
+func isEmptyValue(n *yamlv4.Node) bool {
 	return isNull(n) && n.Value == "" && n.Anchor == ""
 }
 
 // scalar is the kind as written into the file, quoted if necessary.
 func scalar(groupKind string) (string, error) {
-	b, err := yamlv3.Marshal(groupKind)
+	b, err := yamlv4.Marshal(groupKind)
 	if err != nil {
 		return "", err
 	}
@@ -181,7 +181,7 @@ func scalar(groupKind string) (string, error) {
 }
 
 // editLines changes the file by adding or removing single lines, everything else stays as it is.
-func editLines(content []byte, root *yamlv3.Node, groupKind string, exclude bool) ([]byte, error) {
+func editLines(content []byte, root *yamlv4.Node, groupKind string, exclude bool) ([]byte, error) {
 	value, err := scalar(groupKind)
 	if err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func editLines(content []byte, root *yamlv3.Node, groupKind string, exclude bool
 		indent := strings.Repeat(" ", excludedKey.Column-1) + configIndent
 		return f.insertAfterKey(excludedKey, indent+keyKinds+":", indent+configIndent+"- "+value)
 
-	case excluded.Kind != yamlv3.MappingNode || !isBlock(excluded) || len(excluded.Content) == 0:
+	case excluded.Kind != yamlv4.MappingNode || !isBlock(excluded) || len(excluded.Content) == 0:
 		return nil, errNotEditable
 
 	case kinds == nil:
@@ -225,7 +225,7 @@ func editLines(content []byte, root *yamlv3.Node, groupKind string, exclude bool
 		indent := strings.Repeat(" ", kindsKey.Column-1) + configIndent
 		return f.insertAfterKey(kindsKey, indent+"- "+value)
 
-	case kinds.Kind != yamlv3.SequenceNode || !isBlock(kinds) || len(kinds.Content) == 0:
+	case kinds.Kind != yamlv4.SequenceNode || !isBlock(kinds) || len(kinds.Content) == 0:
 		return nil, errNotEditable
 
 	default:
@@ -280,7 +280,7 @@ func (f *fileLines) line(number int) (string, bool) {
 }
 
 // insertAfterKey inserts the lines after the line of a key without a value on its line.
-func (f *fileLines) insertAfterKey(key *yamlv3.Node, lines ...string) ([]byte, error) {
+func (f *fileLines) insertAfterKey(key *yamlv4.Node, lines ...string) ([]byte, error) {
 	line, ok := f.line(key.Line)
 	if !ok || strings.TrimSpace(stripComment(line)) != key.Value+":" {
 		return nil, errNotEditable
@@ -299,8 +299,8 @@ func stripComment(line string) string {
 
 // itemIndent returns the indentation of the line of a list item, if the item is a plain
 // single line item.
-func (f *fileLines) itemIndent(item *yamlv3.Node) (string, bool) {
-	if item.Kind != yamlv3.ScalarNode || item.Style&(yamlv3.LiteralStyle|yamlv3.FoldedStyle) != 0 {
+func (f *fileLines) itemIndent(item *yamlv4.Node) (string, bool) {
+	if item.Kind != yamlv4.ScalarNode || item.Style&(yamlv4.LiteralStyle|yamlv4.FoldedStyle) != 0 {
 		return "", false
 	}
 	line, ok := f.line(item.Line)
@@ -315,7 +315,7 @@ func (f *fileLines) itemIndent(item *yamlv3.Node) (string, bool) {
 }
 
 // addItem adds an item after the last item of the list.
-func (f *fileLines) addItem(list *yamlv3.Node, value string) ([]byte, error) {
+func (f *fileLines) addItem(list *yamlv4.Node, value string) ([]byte, error) {
 	last := list.Content[len(list.Content)-1]
 	indent, ok := f.itemIndent(last)
 	if !ok {
@@ -329,8 +329,8 @@ func (f *fileLines) addItem(list *yamlv3.Node, value string) ([]byte, error) {
 }
 
 // removeItems removes all items with the given value from the list.
-func (f *fileLines) removeItems(list *yamlv3.Node, groupKind string) ([]byte, error) {
-	if list == nil || list.Kind != yamlv3.SequenceNode || !isBlock(list) {
+func (f *fileLines) removeItems(list *yamlv4.Node, groupKind string) ([]byte, error) {
+	if list == nil || list.Kind != yamlv4.SequenceNode || !isBlock(list) {
 		return nil, errNotEditable
 	}
 	// the last ones first, so the line numbers of the others stay valid
@@ -348,27 +348,27 @@ func (f *fileLines) removeItems(list *yamlv3.Node, groupKind string) ([]byte, er
 
 // reEncode changes the parsed file and writes it as a whole: the comments are kept, the
 // formatting may change.
-func reEncode(doc *yamlv3.Node, groupKind string, exclude bool) ([]byte, error) {
+func reEncode(doc *yamlv4.Node, groupKind string, exclude bool) ([]byte, error) {
 	if len(doc.Content) == 0 {
 		return nil, errors.New("is empty")
 	}
 	root := doc.Content[0]
-	excluded := ensureValue(root, keyExcluded, yamlv3.MappingNode, "!!map")
+	excluded := ensureValue(root, keyExcluded, yamlv4.MappingNode, "!!map")
 	if excluded == nil {
 		return nil, errors.New("excluded is not a mapping")
 	}
-	kinds := ensureValue(excluded, keyKinds, yamlv3.SequenceNode, "!!seq")
+	kinds := ensureValue(excluded, keyKinds, yamlv4.SequenceNode, "!!seq")
 	if kinds == nil {
 		return nil, errors.New("excluded.kinds is not a list")
 	}
 	if exclude {
-		kinds.Content = append(kinds.Content, &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: groupKind})
+		kinds.Content = append(kinds.Content, &yamlv4.Node{Kind: yamlv4.ScalarNode, Tag: "!!str", Value: groupKind})
 	} else {
-		kinds.Content = slices.DeleteFunc(kinds.Content, func(n *yamlv3.Node) bool { return isKind(n, groupKind) })
+		kinds.Content = slices.DeleteFunc(kinds.Content, func(n *yamlv4.Node) bool { return isKind(n, groupKind) })
 	}
 
 	var buf bytes.Buffer
-	enc := yamlv3.NewEncoder(&buf)
+	enc := yamlv4.NewEncoder(&buf)
 	enc.SetIndent(len(configIndent))
 	if err := enc.Encode(doc); err != nil {
 		return nil, err
@@ -381,12 +381,12 @@ func reEncode(doc *yamlv3.Node, groupKind string, exclude bool) ([]byte, error) 
 
 // ensureValue returns the value of a key of the mapping having the given kind. A missing
 // or empty value is created; nil is returned if the value is of another kind.
-func ensureValue(mapping *yamlv3.Node, key string, kind yamlv3.Kind, tag string) *yamlv3.Node {
+func ensureValue(mapping *yamlv4.Node, key string, kind yamlv4.Kind, tag string) *yamlv4.Node {
 	_, value := mappingValue(mapping, key)
 	switch {
 	case value == nil:
-		value = &yamlv3.Node{Kind: kind, Tag: tag}
-		mapping.Content = append(mapping.Content, &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: key}, value)
+		value = &yamlv4.Node{Kind: kind, Tag: tag}
+		mapping.Content = append(mapping.Content, &yamlv4.Node{Kind: yamlv4.ScalarNode, Tag: "!!str", Value: key}, value)
 	case isNull(value):
 		// keep the comments of the node
 		value.Kind, value.Tag, value.Value, value.Style = kind, tag, "", 0
