@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"github.com/ghodss/yaml"
-	yamlv3 "go.yaml.in/yaml/v3"
+	yamlv3 "go.yaml.in/yaml/v4"
 )
 
 const (
