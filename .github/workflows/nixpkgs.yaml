@@ -1,0 +1,78 @@
+name: nixpkgs build
+
+# Builds the checked out sources with the kubexporter recipe from nixpkgs, to detect early
+# if the next release could not be packaged (e.g. go version not yet available in nixpkgs).
+# https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/ku/kubexporter/package.nix
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule: # weekly, as nixpkgs changes independently of this repository
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build with nixpkgs
+    runs-on: ubuntu-latest
+    env:
+      # the nixpkgs package, with only version, sources and vendorHash replaced
+      NIX_EXPR: |
+        { vendorHash }:
+        let
+          pkgs = import <nixpkgs> { };
+        in
+        pkgs.kubexporter.overrideAttrs {
+          version = "0.0.0-ci";
+          src = pkgs.lib.cleanSource ./.;
+          inherit vendorHash;
+        }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          nix_path: nixpkgs=channel:nixpkgs-unstable
+
+      - name: Print nixpkgs versions
+        run: |
+          nix-instantiate --eval -E 'with import <nixpkgs> { }; {
+            nixpkgs = lib.version;
+            go = kubexporter.go.version;
+            kubexporter = kubexporter.version;
+          }' --strict
+
+      # The dependencies differ from the released version, so the hash in nixpkgs does not apply.
+      # Build with a fake hash and read the actual one from the reported mismatch.
+      - name: Calculate vendorHash
+        id: vendor
+        run: |
+          fake_hash="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          nix-build --no-out-link -E "$NIX_EXPR" --argstr vendorHash "$fake_hash" -A goModules 2>&1 | tee vendor.log || true
+          vendor_hash=$(sed -nE 's/^[[:space:]]*got:[[:space:]]+(sha256-[A-Za-z0-9+\/]{43}=)$/\1/p' vendor.log)
+          rm vendor.log
+          if [ -z "$vendor_hash" ]; then
+            echo "::error::Could not fetch the go modules with nixpkgs, see log above"
+            exit 1
+          fi
+          echo "hash=$vendor_hash" >> "$GITHUB_OUTPUT"
+          echo "vendorHash: \`$vendor_hash\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # also runs the go tests and verifies the output of 'kubexporter --version'
+      - name: Build package
+        env:
+          VENDOR_HASH: ${{ steps.vendor.outputs.hash }}
+        run: nix-build --no-out-link -E "$NIX_EXPR" --argstr vendorHash "$VENDOR_HASH"
